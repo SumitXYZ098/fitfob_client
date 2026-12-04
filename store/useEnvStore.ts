@@ -27,7 +27,6 @@ export const ENV_CONFIG: Record<AppEnvironment, EnvironmentMeta> = {
     tapCount: 0,
     baseUrl: sanitizeUrl(
       process.env.EXPO_PUBLIC_API_URL_PROD || process.env.EXPO_PUBLIC_API_URL,
-      'https://backend.fitfob.com'
     ),
     badgeBg: '#ECFDF5',
     badgeText: '#047857',
@@ -40,7 +39,6 @@ export const ENV_CONFIG: Record<AppEnvironment, EnvironmentMeta> = {
     tapCount: 5,
     baseUrl: sanitizeUrl(
       process.env.EXPO_PUBLIC_API_URL_DEV,
-      'https://api-ffdev.xyzdemowebsites.com'
     ),
     badgeBg: '#EFF6FF',
     badgeText: '#1D4ED8',
@@ -53,7 +51,6 @@ export const ENV_CONFIG: Record<AppEnvironment, EnvironmentMeta> = {
     tapCount: 7,
     baseUrl: sanitizeUrl(
       process.env.EXPO_PUBLIC_API_URL_TEST,
-      'https://api-fftest.xyzdemowebsites.com'
     ),
     badgeBg: '#FFFBEB',
     badgeText: '#B45309',
