@@ -241,7 +241,7 @@ export default function ProfileScreen() {
         <View className="w-10" />
       </View>
 
-      <View className="my-4 overflow-hidden rounded-[28px] shadow-lg">
+      <View className="mx-4 my-4 overflow-hidden rounded-[28px] shadow-lg">
         <ImageBackground
           source={require('../../assets/images/Bg.png')}
           resizeMode="cover"
