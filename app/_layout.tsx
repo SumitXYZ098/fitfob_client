@@ -4,11 +4,13 @@ import { View, ActivityIndicator } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/utility/queryClient';
 import Toast from 'react-native-toast-message';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useEnvStore } from '@/store/useEnvStore';
 import {
   registerDeviceTokenWithBackend,
   setupFirebaseNotificationListeners,
@@ -16,10 +18,10 @@ import {
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
-
 export default function Layout() {
   const { user, isInitializing, initializeAuth } = useAuthStore();
+  const isEnvInitialized = useEnvStore((state) => state.isEnvInitialized);
+  const initializeEnv = useEnvStore((state) => state.initializeEnv);
 
   const [loaded, fontError] = useFonts({
     'PlusJakartaSans-Regular': require('../assets/fonts/PlusJakartaSans-Regular.ttf'),
@@ -31,8 +33,9 @@ export default function Layout() {
   });
 
   useEffect(() => {
+    initializeEnv();
     initializeAuth();
-  }, [initializeAuth]);
+  }, [initializeEnv, initializeAuth]);
 
   useEffect(() => {
     const unsubscribe = setupFirebaseNotificationListeners();
@@ -57,7 +60,7 @@ export default function Layout() {
     }
   }, [loaded, fontError]);
 
-  if (!loaded || isInitializing) {
+  if (!loaded || isInitializing || !isEnvInitialized) {
     return (
       <View className="flex-1 items-center justify-center bg-white">
         <ActivityIndicator size="large" color="#F6163C" />

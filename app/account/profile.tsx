@@ -9,6 +9,7 @@ import { checkUserStep } from '@/api/clientApi';
 import { useGetFavorites, useClientSubscriptions } from '@/hook/useClient';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatGymTitle, formatPersonName } from '@/components/GymCard';
+import { EnvironmentFooter } from '@/components/EnvironmentFooter';
 
 interface MenuItem {
   id: string;
@@ -163,33 +164,18 @@ export default function ProfileScreen() {
       id: 'free-trials',
       title: 'Free Trials',
       iconName: 'ticket-outline',
-      badge: (
-        <View className="mr-2 h-5 min-w-[20px] px-1.5 items-center justify-center rounded-full bg-[#E23744]">
-          <Text className="font-bold text-[11px] text-white">1</Text>
-        </View>
-      ),
       route: '/account/my-free-trials',
     },
     {
       id: 'transactions',
       title: 'Transaction History',
       iconName: 'document-text-outline',
-      badge: (
-        <View className="mr-2 h-5 w-5 items-center justify-center rounded-full bg-[#F6163C]">
-          <Text className="font-bold text-[11px] text-white">5</Text>
-        </View>
-      ),
       route: '/(tabs)/transactions',
     },
     {
       id: 'visited-clubs',
       title: 'Visited Clubs',
       iconName: 'location-outline',
-      badge: (
-        <View className="mr-2 h-5 w-5 items-center justify-center rounded-full bg-[#F6163C]">
-          <Text className="font-bold text-[11px] text-white">5</Text>
-        </View>
-      ),
       route: '/(tabs)/transactions',
     },
     {
@@ -255,6 +241,91 @@ export default function ProfileScreen() {
         <View className="w-10" />
       </View>
 
+      <View className="my-4 overflow-hidden rounded-[28px] shadow-lg">
+        <ImageBackground
+          source={require('../../assets/images/Bg.png')}
+          resizeMode="cover"
+          className="p-5">
+          {/* User Info Row */}
+          <View className="flex-row items-center space-x-3.5">
+            {/* Avatar with Edit Badge */}
+            <View className="relative">
+              <View className="h-16 w-16 overflow-hidden rounded-full border-2 border-white">
+                <Image
+                  source={
+                    user?.clientDetail?.selfieUrl
+                      ? { uri: user.clientDetail.selfieUrl }
+                      : require('../../assets/images/male.png')
+                  }
+                  className="h-full w-full"
+                  resizeMode="cover"
+                />
+              </View>
+            </View>
+
+            {/* Name & Email / Phone */}
+            <View className="ml-3 flex-1 justify-center">
+              <View className="flex-row items-center">
+                <Text className="font-bold text-xl text-white">
+                  {formatPersonName(
+                    user?.clientDetail?.name ||
+                    user?.name ||
+                    user?.fullName ||
+                    (user?.username &&
+                      !user.username.includes('phone.user') &&
+                      !user.username.startsWith('+')
+                      ? user.username
+                      : 'Member')
+                  )}
+                </Text>
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" className="ml-1.5" />
+              </View>
+              <Text className="font-regular mt-0.5 text-xs text-white/80">
+                {displayContact}
+              </Text>
+            </View>
+          </View>
+
+          {/* Divider Line */}
+          <View className="my-4 h-[1px] w-full bg-white/20" />
+
+          {/* Bottom Pass Status Row */}
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/membership')}
+            activeOpacity={0.85}
+            className="flex-row items-center justify-between">
+            <View className="flex-1 pr-2">
+              <Text className="font-bold text-base text-white" numberOfLines={1}>
+                {activeSubscription?.clubName
+                  ? formatGymTitle(activeSubscription.clubName)
+                  : activeSubscription?.plan
+                    ? formatPlanName(activeSubscription.plan)
+                    : 'No Active Membership'}
+              </Text>
+              <Text className="mt-1 font-medium text-xs leading-tight text-white/80" numberOfLines={2}>
+                {activeSubscription
+                  ? `${formatPlanName(activeSubscription.plan)}${activeSubscription.endDate
+                    ? ` • Valid until ${formatDate(activeSubscription.endDate)}`
+                    : ' • Unlimited Access'
+                  }`
+                  : 'Explore clubs and get unlimited gym access'}
+              </Text>
+            </View>
+
+            <View className="rounded-full bg-white px-3.5 py-1.5 shadow-sm">
+              <Text className="font-semibold text-xs text-slate-700">
+                {activeSubscription
+                  ? (activeSubscription.membershipStatus
+                    ? activeSubscription.membershipStatus.charAt(0).toUpperCase() +
+                    activeSubscription.membershipStatus.slice(1).toLowerCase()
+                    : 'Subscribed')
+                  : 'Explore'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </ImageBackground>
+      </View>
+
       <ScrollView
         className="flex-1 px-4"
         showsVerticalScrollIndicator={false}
@@ -264,90 +335,6 @@ export default function ProfileScreen() {
         {/* Top Content: Profile Card & Menu Items */}
         <View>
           {/* 2. Top Profile Card */}
-          <View className="my-4 overflow-hidden rounded-[28px] shadow-lg">
-            <ImageBackground
-              source={require('../../assets/images/Bg.png')}
-              resizeMode="cover"
-              className="p-5">
-              {/* User Info Row */}
-              <View className="flex-row items-center space-x-3.5">
-                {/* Avatar with Edit Badge */}
-                <View className="relative">
-                  <View className="h-16 w-16 overflow-hidden rounded-full border-2 border-white">
-                    <Image
-                      source={
-                        user?.clientDetail?.selfieUrl
-                          ? { uri: user.clientDetail.selfieUrl }
-                          : require('../../assets/images/male.png')
-                      }
-                      className="h-full w-full"
-                      resizeMode="cover"
-                    />
-                  </View>
-                </View>
-
-                {/* Name & Email / Phone */}
-                <View className="ml-3 flex-1 justify-center">
-                  <View className="flex-row items-center">
-                    <Text className="font-bold text-xl text-white">
-                      {formatPersonName(
-                        user?.clientDetail?.name ||
-                        user?.name ||
-                        user?.fullName ||
-                        (user?.username &&
-                          !user.username.includes('phone.user') &&
-                          !user.username.startsWith('+')
-                          ? user.username
-                          : 'Member')
-                      )}
-                    </Text>
-                    <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" className="ml-1.5" />
-                  </View>
-                  <Text className="font-regular mt-0.5 text-xs text-white/80">
-                    {displayContact}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Divider Line */}
-              <View className="my-4 h-[1px] w-full bg-white/20" />
-
-              {/* Bottom Pass Status Row */}
-              <TouchableOpacity
-                onPress={() => router.push('/(tabs)/membership')}
-                activeOpacity={0.85}
-                className="flex-row items-center justify-between">
-                <View className="flex-1 pr-2">
-                  <Text className="font-bold text-base text-white" numberOfLines={1}>
-                    {activeSubscription?.clubName
-                      ? formatGymTitle(activeSubscription.clubName)
-                      : activeSubscription?.plan
-                        ? formatPlanName(activeSubscription.plan)
-                        : 'No Active Membership'}
-                  </Text>
-                  <Text className="mt-1 font-medium text-xs leading-tight text-white/80" numberOfLines={2}>
-                    {activeSubscription
-                      ? `${formatPlanName(activeSubscription.plan)}${activeSubscription.endDate
-                        ? ` • Valid until ${formatDate(activeSubscription.endDate)}`
-                        : ' • Unlimited Access'
-                      }`
-                      : 'Explore clubs and get unlimited gym access'}
-                  </Text>
-                </View>
-
-                <View className="rounded-full bg-white px-3.5 py-1.5 shadow-sm">
-                  <Text className="font-semibold text-xs text-slate-700">
-                    {activeSubscription
-                      ? (activeSubscription.membershipStatus
-                        ? activeSubscription.membershipStatus.charAt(0).toUpperCase() +
-                        activeSubscription.membershipStatus.slice(1).toLowerCase()
-                        : 'Subscribed')
-                      : 'Explore'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </ImageBackground>
-          </View>
 
           {/* 3. Menu Items List */}
           <View className="mt-2 space-y-1">

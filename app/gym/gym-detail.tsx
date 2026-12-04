@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import { Image as ExpoImage } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -677,7 +678,7 @@ export default function GymDetailScreen() {
             p?.formats?.small?.url ||
             (typeof p === 'string' ? p : null);
           if (!url) return null;
-          const fullUrl = url.startsWith('http') ? url : `${process.env.EXPO_PUBLIC_API_URL}${url}`;
+          const fullUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
           return {
             url: fullUrl,
             imageInfo: p?.imageInfo || p?.title || p?.caption || undefined,
@@ -699,9 +700,9 @@ export default function GymDetailScreen() {
       typeof rawLogo === 'string'
         ? rawLogo.startsWith('http') || !rawLogo
           ? rawLogo
-          : `${process.env.EXPO_PUBLIC_API_URL}${rawLogo}`
+          : `${getApiBaseUrl()}${rawLogo}`
         : rawLogo?.url
-          ? (rawLogo.url.startsWith('http') ? rawLogo.url : `${process.env.EXPO_PUBLIC_API_URL}${rawLogo.url}`)
+          ? (rawLogo.url.startsWith('http') ? rawLogo.url : `${getApiBaseUrl()}${rawLogo.url}`)
           : '';
 
     const clubId: string = String(d.clubId || d.club_id || '');

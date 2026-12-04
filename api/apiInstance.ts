@@ -1,5 +1,6 @@
 import { create } from 'axios';
 import { useAuthStore } from '../store/useAuthStore';
+import { getApiBaseUrl } from '../store/useEnvStore';
 
 const apiInstance = create({
   headers: {
@@ -10,6 +11,7 @@ const apiInstance = create({
 
 apiInstance.interceptors.request.use(
   async (config) => {
+    config.baseURL = getApiBaseUrl();
     const token = useAuthStore.getState().user?.token;
 
     if (token) {

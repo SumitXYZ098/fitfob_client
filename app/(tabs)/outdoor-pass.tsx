@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 
 import { useOutdoorPassStore } from '@/store/useOutdoorPassStore';
 import { useOutdoorMembershipPlans, OutdoorMembershipClub } from '@/hook/useClient';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import * as Location from 'expo-location';
 
 export default function OutdoorPassScreen() {
@@ -361,7 +362,7 @@ export default function OutdoorPassScreen() {
                   'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop';
                 const displayPhoto = photoUrl.startsWith('http')
                   ? photoUrl
-                  : `${process.env.EXPO_PUBLIC_API_URL}${photoUrl}`;
+                  : `${getApiBaseUrl()}${photoUrl}`;
 
                 const activePlans = (club.membershipPlans || []).filter(
                   (p) => p.isActive === undefined || p.isActive === true

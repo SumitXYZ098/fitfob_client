@@ -1,60 +1,62 @@
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+import { getApiBaseUrl } from '@/store/useEnvStore';
+
+const getBaseUrl = () => getApiBaseUrl();
 
 export const ENDPOINTS = {
-  REGISTER: `${BASE_URL}/api/register-with-role`,
+  get REGISTER() { return `${getBaseUrl()}/api/register-with-role`; },
 
-  RESENDOTP: `${BASE_URL}/api/resend-register-otp`,
-  VERIFY_OTP: `${BASE_URL}/api/verify-register-otp`,
-  LOGIN: `${BASE_URL}/api/login`,
-  FORGOT_SEND_OTP: `${BASE_URL}/api/auth/forgot-password`,
-  FORGOT_RESEND_OTP: `${BASE_URL}/api/auth/resend-reset-otp`,
-  FORGOT_VERIFY_OTP: `${BASE_URL}/api/auth/verify-otp`,
-  FORGOT_SET_PASSWORD: `${BASE_URL}/api/auth/reset-password`,
-  GOOGLE_SIGNUP: `${BASE_URL}/api/client/google`,
-  FACEBOOK_SIGNUP: `${BASE_URL}/api/client/facebook`,
-  CLIENT_SEND_OTP: `${BASE_URL}/api/pending-client/send-otp`,
+  get RESENDOTP() { return `${getBaseUrl()}/api/resend-register-otp`; },
+  get VERIFY_OTP() { return `${getBaseUrl()}/api/verify-register-otp`; },
+  get LOGIN() { return `${getBaseUrl()}/api/login`; },
+  get FORGOT_SEND_OTP() { return `${getBaseUrl()}/api/auth/forgot-password`; },
+  get FORGOT_RESEND_OTP() { return `${getBaseUrl()}/api/auth/resend-reset-otp`; },
+  get FORGOT_VERIFY_OTP() { return `${getBaseUrl()}/api/auth/verify-otp`; },
+  get FORGOT_SET_PASSWORD() { return `${getBaseUrl()}/api/auth/reset-password`; },
+  get GOOGLE_SIGNUP() { return `${getBaseUrl()}/api/client/google`; },
+  get FACEBOOK_SIGNUP() { return `${getBaseUrl()}/api/client/facebook`; },
+  get CLIENT_SEND_OTP() { return `${getBaseUrl()}/api/pending-client/send-otp`; },
 
   // Basic Details
-  BASIC_DETAILS: `${BASE_URL}/api/pending-client/basic-info`,
-  BODY_INFO: `${BASE_URL}/api/pending-client/body-info`,
-  LOCATION: `${BASE_URL}/api/pending-client/location`,
-  SELFIE: `${BASE_URL}/api/pending-client/selfie`,
-  GOVERNMENT_ID: `${BASE_URL}/api/pending-client/government-id`,
-  VERIFY_PENDING_CLIENT: `${BASE_URL}/api/pending-client/verify`,
-  CHECK_STEP: `${BASE_URL}/api/pending-client/me`,
-  CLIENT_VERIFY_OTP: `${BASE_URL}/api/pending-client/verify-otp`,
-  CLIENT_RESEND_OTP: `${BASE_URL}/api/pending-client/resend-otp`,
+  get BASIC_DETAILS() { return `${getBaseUrl()}/api/pending-client/basic-info`; },
+  get BODY_INFO() { return `${getBaseUrl()}/api/pending-client/body-info`; },
+  get LOCATION() { return `${getBaseUrl()}/api/pending-client/location`; },
+  get SELFIE() { return `${getBaseUrl()}/api/pending-client/selfie`; },
+  get GOVERNMENT_ID() { return `${getBaseUrl()}/api/pending-client/government-id`; },
+  get VERIFY_PENDING_CLIENT() { return `${getBaseUrl()}/api/pending-client/verify`; },
+  get CHECK_STEP() { return `${getBaseUrl()}/api/pending-client/me`; },
+  get CLIENT_VERIFY_OTP() { return `${getBaseUrl()}/api/pending-client/verify-otp`; },
+  get CLIENT_RESEND_OTP() { return `${getBaseUrl()}/api/pending-client/resend-otp`; },
 
   // Clubs & Search
-  SEARCH_CLUBS: `${BASE_URL}/api/club-owners/search`,
-  GET_CLUB_DETAIL: `${BASE_URL}/api/club-owners/client`,
-  OUTDOOR_MEMBERSHIP_PLANS: `${BASE_URL}/api/outdoor-membership-plans`,
-  MEMBERSHIP_CHECKOUT_BUY: `${BASE_URL}/api/membership-checkout/buy`,
-  GET_QR: `${BASE_URL}/api/client-details/me/qr`,
-  CLIENT_SUBSCRIPTIONS: `${BASE_URL}/api/client-details/me/subscriptions`,
-  GYM_TRIALS: `${BASE_URL}/api/gym-trials`,
-  MY_TRIALS: `${BASE_URL}/api/client/my-trials`,
-  CANCEL_TRIAL: (docId: string | number) => `${BASE_URL}/api/client/my-trials/${docId}/cancel`,
-  RESCHEDULE_TRIAL: (docId: string | number) => `${BASE_URL}/api/client/my-trials/${docId}/reschedule`,
+  get SEARCH_CLUBS() { return `${getBaseUrl()}/api/club-owners/search`; },
+  get GET_CLUB_DETAIL() { return `${getBaseUrl()}/api/club-owners/client`; },
+  get OUTDOOR_MEMBERSHIP_PLANS() { return `${getBaseUrl()}/api/outdoor-membership-plans`; },
+  get MEMBERSHIP_CHECKOUT_BUY() { return `${getBaseUrl()}/api/membership-checkout/buy`; },
+  get GET_QR() { return `${getBaseUrl()}/api/client-details/me/qr`; },
+  get CLIENT_SUBSCRIPTIONS() { return `${getBaseUrl()}/api/client-details/me/subscriptions`; },
+  get GYM_TRIALS() { return `${getBaseUrl()}/api/gym-trials`; },
+  get MY_TRIALS() { return `${getBaseUrl()}/api/client/my-trials`; },
+  CANCEL_TRIAL: (docId: string | number) => `${getBaseUrl()}/api/client/my-trials/${docId}/cancel`,
+  RESCHEDULE_TRIAL: (docId: string | number) => `${getBaseUrl()}/api/client/my-trials/${docId}/reschedule`,
 
   // Notifications
-  REGISTER_DEVICE_TOKEN: `${BASE_URL}/api/device-tokens/register`,
-  UNREGISTER_DEVICE_TOKEN: `${BASE_URL}/api/device-tokens/unregister`,
+  get REGISTER_DEVICE_TOKEN() { return `${getBaseUrl()}/api/device-tokens/register`; },
+  get UNREGISTER_DEVICE_TOKEN() { return `${getBaseUrl()}/api/device-tokens/unregister`; },
 
   // Favorites
-  FAVORITES: `${BASE_URL}/api/client-detail/favorites`,
-  FAVORITES_REMOVE: `${BASE_URL}/api/client-detail/favorites/remove`,
+  get FAVORITES() { return `${getBaseUrl()}/api/client-detail/favorites`; },
+  get FAVORITES_REMOVE() { return `${getBaseUrl()}/api/client-detail/favorites/remove`; },
 
   // Visits & Check-ins
-  MY_CHECKINS: `${BASE_URL}/api/client/my-checkins`,
+  get MY_CHECKINS() { return `${getBaseUrl()}/api/client/my-checkins`; },
 
   // Offline / Existing Member Invite & Claim
-  OFFLINE_MEMBER_SEND_OTP: `${BASE_URL}/api/send-otp`,
-  OFFLINE_MEMBER_VERIFY_OTP: `${BASE_URL}/api/verify-otp`,
-  CLAIM_MEMBERSHIP: (docId: string | number) => `${BASE_URL}/api/client/claim-membership/${docId}`,
+  get OFFLINE_MEMBER_SEND_OTP() { return `${getBaseUrl()}/api/send-otp`; },
+  get OFFLINE_MEMBER_VERIFY_OTP() { return `${getBaseUrl()}/api/verify-otp`; },
+  CLAIM_MEMBERSHIP: (docId: string | number) => `${getBaseUrl()}/api/client/claim-membership/${docId}`,
 
   // Pay at Gym
-  PAY_AT_GYM: `${BASE_URL}/api/client/pay-at-gym`,
-  CANCEL_PAY_AT_GYM: (docId: string | number) => `${BASE_URL}/api/client/pay-at-gym/${docId}/cancel`,
-  CLIENT_PENDING_APPROVALS: `${BASE_URL}/api/client/pending-approvals`,
+  get PAY_AT_GYM() { return `${getBaseUrl()}/api/client/pay-at-gym`; },
+  CANCEL_PAY_AT_GYM: (docId: string | number) => `${getBaseUrl()}/api/client/pay-at-gym/${docId}/cancel`,
+  get CLIENT_PENDING_APPROVALS() { return `${getBaseUrl()}/api/client/pending-approvals`; },
 };

@@ -17,6 +17,7 @@ import { WebView } from 'react-native-webview';
 import * as Haptics from 'expo-haptics';
 import { CustomCalendarModal } from '@/components/modules/CustomCalendar';
 import { useMyCheckins, CheckinItem } from '@/hook/useClient';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 // Light synthesized refresh pop sound HTML
 const REFRESH_SOUND_HTML = `
@@ -83,13 +84,13 @@ const getLogoUrl = (item: any): string | null => {
   if (typeof rawLogo === 'string' && rawLogo.trim().length > 0) {
     const trimmed = rawLogo.trim();
     if (trimmed.startsWith('http')) return trimmed;
-    const base = process.env.EXPO_PUBLIC_API_URL || '';
+    const base = getApiBaseUrl();
     return `${base}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
   }
   if (typeof rawLogo === 'object' && rawLogo?.url) {
     const urlStr = String(rawLogo.url).trim();
     if (urlStr.startsWith('http')) return urlStr;
-    const base = process.env.EXPO_PUBLIC_API_URL || '';
+    const base = getApiBaseUrl();
     return `${base}${urlStr.startsWith('/') ? '' : '/'}${urlStr}`;
   }
   return null;

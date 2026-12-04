@@ -12,6 +12,7 @@ import SelfieScreen from '@/components/screens/OnBoardingScreens/SelfieScreen';
 import GovernmentId from '@/components/screens/OnBoardingScreens/GovernmentId';
 import { useClientSubmit, useCheckUserStep } from '@/hook/useClient';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import { LinearGradient } from 'expo-linear-gradient';
 import Toast from 'react-native-toast-message';
 
@@ -79,7 +80,7 @@ export default function OnBoardingStep() {
             if (response.details.selfieUpload?.url && reupload !== 'selfie') {
               const url = response.details.selfieUpload.url;
               setSelfieUri(
-                url.startsWith('http') ? url : `${process.env.EXPO_PUBLIC_API_URL}${url}`
+                url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`
               );
             }
             if (
@@ -89,7 +90,7 @@ export default function OnBoardingStep() {
             ) {
               const url = response.details.governmentId.url;
               setGovIdUri(
-                url.startsWith('http') ? url : `${process.env.EXPO_PUBLIC_API_URL}${url}`
+                url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`
               );
             }
           }

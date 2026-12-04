@@ -1,4 +1,8 @@
 import { storageAPI } from '@/utility/storage';
+import { queryClient } from '@/utility/queryClient';
+import { useLocationStore } from '@/store/useLocationStore';
+import { useOutdoorPassStore } from '@/store/useOutdoorPassStore';
+import { useEnvStore } from '@/store/useEnvStore';
 import { create } from 'zustand';
 
 interface User {
@@ -52,9 +56,31 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
 
     try {
+      const { googleAuthService } = await import('@/services/googleAuth');
+      await googleAuthService.signOut();
+    } catch (err) {
+      console.warn('Google sign-out warning:', err);
+    }
+
+    try {
+      const { facebookAuthService } = await import('@/services/facebookAuth');
+      await facebookAuthService.signOut();
+    } catch (err) {
+      console.warn('Facebook sign-out warning:', err);
+    }
+
+    try {
+      queryClient.clear();
+      useLocationStore.getState().resetLocation();
+      useOutdoorPassStore.getState().resetPass();
+      useEnvStore.getState().resetEnv();
       await storageAPI.clear();
       set({ user: null });
     } catch (error: any) {
+      queryClient.clear();
+      useLocationStore.getState().resetLocation();
+      useOutdoorPassStore.getState().resetPass();
+      useEnvStore.getState().resetEnv();
       set({ user: null });
       throw new Error(error.message || 'An error occurred during logout.');
     }

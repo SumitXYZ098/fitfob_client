@@ -15,6 +15,7 @@ import { Image as ExpoImage } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { useToggleFavorite } from '@/hook/useClient';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 export interface HolidayItem {
   id?: number | string;
@@ -645,12 +646,12 @@ export const mapClubOwnerToGym = (item: any): GymItem => {
           img?.formats?.small?.url ||
           (typeof img === 'string' ? img : null);
         if (!url) return null;
-        return url.startsWith('http') ? url : `${process.env.EXPO_PUBLIC_API_URL}${url}`;
+        return url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
       })
       .filter(Boolean) as string[];
   } else if (data.coverImage?.url || data.logo?.url) {
     const single = data.coverImage?.url || data.logo?.url;
-    images = [single.startsWith('http') ? single : `${process.env.EXPO_PUBLIC_API_URL}${single}`];
+    images = [single.startsWith('http') ? single : `${getApiBaseUrl()}${single}`];
   } else if (typeof data.logo === 'string' && data.logo.startsWith('http')) {
     images = [data.logo];
   }
