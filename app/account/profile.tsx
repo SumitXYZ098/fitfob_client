@@ -241,6 +241,7 @@ export default function ProfileScreen() {
         <View className="w-10" />
       </View>
 
+      {/* 2. Top Profile Card */}
       <View className="mx-4 my-4 overflow-hidden rounded-[28px] shadow-lg">
         <ImageBackground
           source={require('../../assets/images/Bg.png')}
@@ -332,10 +333,8 @@ export default function ProfileScreen() {
         contentContainerStyle={{
           paddingBottom: 20,
         }}>
-        {/* Top Content: Profile Card & Menu Items */}
+        {/* Menu Items */}
         <View>
-          {/* 2. Top Profile Card */}
-
           {/* 3. Menu Items List */}
           <View className="mt-2 space-y-1">
             {menuItems.map((item) => (
@@ -359,6 +358,10 @@ export default function ProfileScreen() {
             ))}
           </View>
         </View>
+
+        {/* Change Enviroment */}
+        <EnvironmentFooter appName="FitFob" appType="client" />
+
       </ScrollView>
 
       {/* 4. Logout Button (Anchored to the very bottom of the screen) */}
@@ -369,9 +372,8 @@ export default function ProfileScreen() {
           onPress={handleLogout}
           disabled={isLoggingOut}
           activeOpacity={0.85}
-          className={`flex-row items-center justify-center rounded-2xl bg-[#E23744] py-4 shadow-sm ${
-            isLoggingOut ? 'opacity-60' : ''
-          }`}>
+          className={`flex-row items-center justify-center rounded-2xl bg-[#E23744] py-4 shadow-sm ${isLoggingOut ? 'opacity-60' : ''
+            }`}>
           {isLoggingOut ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
