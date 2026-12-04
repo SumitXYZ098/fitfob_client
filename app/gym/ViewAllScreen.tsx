@@ -18,6 +18,7 @@ import Svg, { Path, Polygon, Line, Circle } from 'react-native-svg';
 import * as Location from 'expo-location';
 import CategoryPillItem, { CATEGORIES } from '@/components/CategoryPillItem';
 import { useNearbyGyms, useGetFavorites, extractFavoriteIds } from '@/hook/useClient';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 import GymCard, {
   formatPlanNameAndDuration,
   formatGymTitle,
@@ -286,12 +287,12 @@ const mapClubOwnerToGym = (item: any): GymItem => {
           img?.formats?.small?.url ||
           (typeof img === 'string' ? img : null);
         if (!url) return null;
-        return url.startsWith('http') ? url : `${process.env.EXPO_PUBLIC_API_URL}${url}`;
+        return url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
       })
       .filter(Boolean) as string[];
   } else if (data.coverImage?.url || data.logo?.url) {
     const single = data.coverImage?.url || data.logo?.url;
-    images = [single.startsWith('http') ? single : `${process.env.EXPO_PUBLIC_API_URL}${single}`];
+    images = [single.startsWith('http') ? single : `${getApiBaseUrl()}${single}`];
   }
 
   if (!images.length) {

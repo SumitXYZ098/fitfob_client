@@ -19,6 +19,7 @@ interface OutdoorPassStore {
   setActivePass: (pass: OutdoorPassData | null) => void;
   togglePausePass: () => void;
   useVisit: () => void;
+  resetPass: () => void;
 }
 
 export const useOutdoorPassStore = create<OutdoorPassStore>((set) => ({
@@ -53,4 +54,6 @@ export const useOutdoorPassStore = create<OutdoorPassStore>((set) => ({
         activePass: { ...state.activePass, visits: updatedVisits },
       };
     }),
+
+  resetPass: () => set({ activePass: null, historyPasses: [] }),
 }));

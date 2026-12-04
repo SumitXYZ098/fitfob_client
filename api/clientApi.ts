@@ -2,6 +2,7 @@
 import { useAuthStore } from '@/store/useAuthStore';
 import apiInstance from './apiInstance';
 import { ENDPOINTS } from './endpoint';
+import { getApiBaseUrl } from '@/store/useEnvStore';
 
 export const clientBasicDetails = async (
   name: string,
@@ -423,7 +424,7 @@ export const getMyCheckins = async (): Promise<MyCheckinsResponse> => {
   } catch (error: any) {
     // If /api/client/my-checkins returns 404, fallback to /client/my-checkins
     if (error?.response?.status === 404) {
-      const fallbackUrl = `${process.env.EXPO_PUBLIC_API_URL}/client/my-checkins`;
+      const fallbackUrl = `${getApiBaseUrl()}/client/my-checkins`;
       console.log('⚠️ Retrying checkins with fallback URL:', fallbackUrl);
       try {
         const res = await apiInstance.get(fallbackUrl);

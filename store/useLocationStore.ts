@@ -22,6 +22,7 @@ export interface LocationState {
   setSearchRadius: (radius: number) => void;
   setIsLocationSet: (isSet: boolean) => void;
   initializeLocation: () => Promise<void>;
+  resetLocation: () => void;
 }
 
 const DEFAULT_COORDS: LocationCoordinates = {
@@ -138,4 +139,12 @@ export const useLocationStore = create<LocationState>((set) => ({
       }
     } catch {}
   },
+
+  resetLocation: () =>
+    set({
+      coords: DEFAULT_COORDS,
+      city: 'mohali',
+      searchRadius: 5,
+      isLocationSet: false,
+    }),
 }));

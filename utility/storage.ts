@@ -29,6 +29,9 @@ export const storageAPI = {
   clear: async () => {
     try {
       await AsyncStorage.clear();
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.clear();
+      }
     } catch (error: any) {
       console.warn('Error clearing storage:', error);
     }
