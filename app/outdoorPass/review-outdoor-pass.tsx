@@ -6,7 +6,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Toast from 'react-native-toast-message';
@@ -15,6 +15,7 @@ import GradientDivider from '@/components/GradientDivider';
 
 export default function ReviewOutdoorPassScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const setActivePass = useOutdoorPassStore((state) => state.setActivePass);
 
@@ -154,7 +155,9 @@ export default function ReviewOutdoorPassScreen() {
       </ScrollView>
 
       {/* 4. Bottom Pay Button */}
-      <View className="absolute bottom-0 left-0 right-0 border-t border-slate-100 bg-white px-5 py-4">
+      <View
+        style={{ paddingBottom: Math.max(insets.bottom + 12, 16) }}
+        className="absolute bottom-0 left-0 right-0 border-t border-slate-100 bg-white px-5 pt-4">
         <TouchableOpacity
           onPress={handlePayAndActivate}
           disabled={isProcessing}

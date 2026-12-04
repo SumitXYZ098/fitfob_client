@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import GradientDivider from '@/components/GradientDivider';
@@ -25,6 +25,7 @@ interface PassOption {
 
 export default function SelectOutdoorPassScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
 
   const gymName = (params.gymName as string) || 'Anytime Fitness Gym';
@@ -337,7 +338,9 @@ export default function SelectOutdoorPassScreen() {
       {selectedPass ? (
         <View className="absolute bottom-0 left-0 right-0 bg-white">
           <GradientDivider />
-          <View className="px-5 pt-3 pb-6">
+          <View
+            style={{ paddingBottom: Math.max(insets.bottom + 12, 24) }}
+            className="px-5 pt-3">
             <TouchableOpacity
               onPress={handleContinue}
               activeOpacity={0.88}

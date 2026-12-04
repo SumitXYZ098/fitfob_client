@@ -587,7 +587,7 @@ export default function ReviewsScreen() {
             className="flex-1"
           />
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
             className="rounded-t-[32px] bg-white p-5 max-h-[85%] shadow-2xl">
             {/* Modal Drag Handle */}
             <View className="mb-3 items-center">

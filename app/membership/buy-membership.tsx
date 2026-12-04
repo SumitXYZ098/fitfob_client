@@ -553,7 +553,7 @@ export default function BuyMembershipScreen() {
           />
           <View
             style={{
-              paddingBottom: Math.max(insets.bottom, 24),
+              paddingBottom: Math.max(insets.bottom + 16, 28),
             }}
             className="rounded-t-[32px] bg-white px-6 pt-4 shadow-2xl">
             {/* Modal Drag Handle */}

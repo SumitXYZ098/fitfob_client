@@ -14,6 +14,7 @@ import {
   Linking,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import Toast from 'react-native-toast-message';
@@ -180,6 +181,7 @@ const handleOpenDirections = (
 
 export default function ScanScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { isPending, isRefetching, data, refetch: refetchQr } = useClientQrCode({
     refetchInterval: 1000 * 10 * 1, // 5 minutes fresh
     placeholderData: keepPreviousData,
@@ -883,7 +885,8 @@ export default function ScanScreen() {
             className="flex-1 justify-end bg-black/60">
             <Pressable
               onPress={(e) => e.stopPropagation()}
-              className="rounded-t-[32px] bg-white px-5 pt-3 pb-8">
+              style={{ paddingBottom: Math.max(insets.bottom + 16, 32) }}
+              className="rounded-t-[32px] bg-white px-5 pt-3">
               {/* Drag Handle */}
               <View className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-300" />
 

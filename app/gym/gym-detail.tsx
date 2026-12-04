@@ -1658,7 +1658,7 @@ export default function GymDetailScreen() {
         )}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 90, 100) }}
         className="flex-1">
         {/* 1. Hero Image Carousel */}
         <Animated.View
@@ -2167,7 +2167,7 @@ export default function GymDetailScreen() {
       {!isZoneViewerOpen && (
         <View
           style={{
-            paddingBottom: Platform.OS === 'ios' ? 24 : 14,
+            paddingBottom: Math.max(insets.bottom + 10, Platform.OS === 'ios' ? 24 : 16),
             ...Platform.select({
               ios: {
                 shadowColor: '#000',

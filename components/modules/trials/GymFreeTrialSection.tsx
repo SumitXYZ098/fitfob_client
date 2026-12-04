@@ -1176,7 +1176,7 @@ export default function GymFreeTrialSection({
             className="flex-1 justify-end bg-black/60">
             <Pressable
               onPress={(e: any) => e.stopPropagation()}
-              style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+              style={{ paddingBottom: Math.max(insets.bottom + 16, 24) }}
               className="rounded-t-[32px] bg-white px-5 pt-3">
               {/* Top Drag Handle */}
               <View className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-300" />
@@ -1410,7 +1410,7 @@ export default function GymFreeTrialSection({
             className="flex-1 justify-end bg-black/60">
             <Pressable
               onPress={(e: any) => e.stopPropagation()}
-              style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+              style={{ paddingBottom: Math.max(insets.bottom + 16, 24) }}
               className="rounded-t-[32px] bg-white px-5 pt-3 items-center">
               {/* Top Drag Handle */}
               <View className="mb-4 h-1 w-12 rounded-full bg-slate-300" />

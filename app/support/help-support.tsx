@@ -206,6 +206,7 @@ export default function HelpSupportScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 40 }}>
         {/* 2. Quick Contact Channels Banner */}
         <View className="mt-3">
@@ -386,7 +387,7 @@ export default function HelpSupportScreen() {
         onRequestClose={() => setIsTicketModalOpen(false)}>
         <View className="flex-1 justify-end bg-black/60">
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
             className="max-h-[85%] rounded-t-[32px] bg-white p-6 shadow-2xl">
             {/* Modal Header */}
             <View className="flex-row items-center justify-between pb-3">

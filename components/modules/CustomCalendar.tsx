@@ -545,7 +545,7 @@ export const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
       <View style={styles.modalBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} />
 
-        <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
+        <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom + 16, 28) }]}>
           {/* Top Sheet Handle */}
           <View style={styles.modalHandle} />
 

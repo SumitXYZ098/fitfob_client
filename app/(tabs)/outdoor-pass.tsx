@@ -8,7 +8,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
@@ -18,6 +18,7 @@ import * as Location from 'expo-location';
 
 export default function OutdoorPassScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const { activePass } = useOutdoorPassStore();
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -162,7 +163,10 @@ export default function OutdoorPassScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 20 }}>
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom + 84, 110),
+          paddingHorizontal: 20,
+        }}>
         {/* If user has an active pass and selected 'active' tab, show their active pass card! */}
         {activeTab === 'active' && activePass ? (
           <View className="mt-4">

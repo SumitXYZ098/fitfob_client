@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Container } from '@/components/modules/Container';
 import { useAuthStore } from '@/store/useAuthStore';
 import { checkUserStep } from '@/api/clientApi';
 
@@ -46,6 +46,7 @@ const createParticles = (): ConfettiPiece[] => {
 
 export default function IdVerificationScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user, setUser } = useAuthStore();
 
   React.useEffect(() => {
@@ -201,7 +202,7 @@ export default function IdVerificationScreen() {
   const ownerEmail = !isDummyPhoneEmail ? (user?.email || 'client@fitfob.com') : '';
 
   return (
-    <Container>
+    <SafeAreaView className="flex-1 bg-white px-4" edges={['top']}>
       {/* Confetti Overlay */}
       <View
         style={StyleSheet.absoluteFill}
@@ -337,7 +338,9 @@ export default function IdVerificationScreen() {
       </View>
 
       {/* Done Button */}
-      <View className="absolute bottom-6 left-4 right-4 bg-white py-2">
+      <View
+        style={{ paddingBottom: Math.max(insets.bottom + 12, 20) }}
+        className="bg-white pt-2">
         <TouchableOpacity
           onPress={() => router.back()}
           activeOpacity={0.8}
@@ -346,6 +349,6 @@ export default function IdVerificationScreen() {
           <Text className="ml-1 font-bold font-sans text-base text-white">Done</Text>
         </TouchableOpacity>
       </View>
-    </Container>
+    </SafeAreaView>
   );
 }

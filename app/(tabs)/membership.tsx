@@ -8,7 +8,7 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -24,6 +24,7 @@ import GradientDivider from '@/components/GradientDivider';
 
 export default function MembershipScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { togglePausePass } = useOutdoorPassStore();
   const { data: subscriptionsData, isLoading, refetch, isRefetching } = useClientSubscriptions();
   const { data: pendingApprovalsData } = useClientPendingApprovals();
@@ -227,7 +228,7 @@ export default function MembershipScreen() {
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 10,
-          paddingBottom: 120,
+          paddingBottom: Math.max(insets.bottom + 84, 120),
         }}>
         {/* Pending Approval Banner */}
         {hasPendingApproval && pendingApproval && (

@@ -1,11 +1,20 @@
 import { Tabs, useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
 import { Platform, View, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function TabLayout() {
   const { user, isInitializing } = useAuthStore();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  // Respect system navigation bar (3-button Android nav, gesture pill, iOS home indicator)
+  const bottomPadding =
+    Platform.OS === 'android'
+      ? Math.max(insets.bottom, 16)
+      : Math.max(insets.bottom, 20);
+  const tabBarHeight = 62 + bottomPadding;
 
   useEffect(() => {
     if (isInitializing) return;
@@ -44,17 +53,17 @@ export default function TabLayout() {
         tabBarItemStyle: {
           justifyContent: 'flex-start',
           alignItems: 'center',
-          paddingTop: Platform.OS === 'android' ? 10 : 10,
+          paddingTop: 6,
         },
         tabBarStyle: {
           backgroundColor: 'white',
           borderTopWidth: 1,
           borderTopColor: '#F3F3F6',
           elevation: 0,
-          paddingTop: 10,
+          paddingTop: 8,
           position: 'absolute',
-          paddingBottom: 20,
-          height: 80,
+          paddingBottom: bottomPadding,
+          height: tabBarHeight,
         },
       }}>
       <Tabs.Screen
@@ -65,7 +74,7 @@ export default function TabLayout() {
             <View className="items-center justify-start">
               <Image
                 source={focused ? homeFill : homeUnfill}
-                style={{ width: 26, height: 26, marginBottom: 18 }}
+                style={{ width: 26, height: 26, marginBottom: 12 }}
                 resizeMode="contain"
               />
               {focused && <View className="h-[4px] w-11 rounded-t-full bg-primary" />}
@@ -82,7 +91,7 @@ export default function TabLayout() {
             <View className="items-center justify-start">
               <Image
                 source={focused ? passFill : passUnfill}
-                style={{ width: 26, height: 26, marginBottom: 18 }}
+                style={{ width: 26, height: 26, marginBottom: 12 }}
                 resizeMode="contain"
               />
               {focused && <View className="h-[4px] w-11 rounded-t-full bg-primary" />}
@@ -99,7 +108,7 @@ export default function TabLayout() {
             <View className="items-center justify-start">
               <Image
                 source={focused ? scanFill : scanUnfill}
-                style={{ width: 26, height: 26, marginBottom: 18 }}
+                style={{ width: 26, height: 26, marginBottom: 12 }}
                 resizeMode="contain"
               />
               {focused && <View className="h-[4px] w-11 rounded-t-full bg-primary" />}
@@ -116,7 +125,7 @@ export default function TabLayout() {
             <View className="items-center justify-start">
               <Image
                 source={focused ? historyFill : historyUnfill}
-                style={{ width: 26, height: 26, marginBottom: 18 }}
+                style={{ width: 26, height: 26, marginBottom: 12 }}
                 resizeMode="contain"
               />
               {focused && <View className="h-[4px] w-11 rounded-t-full bg-primary" />}
@@ -133,7 +142,7 @@ export default function TabLayout() {
             <View className="items-center justify-start">
               <Image
                 source={focused ? membershipFill : membershipUnfill}
-                style={{ width: 26, height: 26, marginBottom: 18 }}
+                style={{ width: 26, height: 26, marginBottom: 12 }}
                 resizeMode="contain"
               />
               {focused && <View className="h-[4px] w-11 rounded-t-full bg-primary" />}

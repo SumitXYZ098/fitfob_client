@@ -142,8 +142,11 @@ export default function FavoritesScreen() {
               placeholderTextColor="#9CA3AF"
               className="ml-2.5 flex-1 font-regular text-sm text-slate-800"
             />
-            {Boolean(searchQuery.trim()) && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                activeOpacity={0.7}>
                 <Ionicons name="close-circle" size={18} color="#9CA3AF" />
               </TouchableOpacity>
             )}

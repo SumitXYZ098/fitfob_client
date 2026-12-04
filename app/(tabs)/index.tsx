@@ -532,6 +532,7 @@ export default function HomeScreen() {
       <StatusBar barStyle="dark-content" />
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#E23744']} />
         }
@@ -626,11 +627,12 @@ export default function HomeScreen() {
               onSubmitEditing={handleSearchSubmit}
               className="font-regular flex-1 py-1 pr-1 text-base text-darkText"
             />
-            {searchQuery.trim().length > 0 && (
+            {searchQuery.length > 0 && (
               <TouchableOpacity
                 onPress={handleClearSearch}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                className="mr-2">
+                activeOpacity={0.6}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                className="mr-2 p-1">
                 <Ionicons name="close-circle" size={18} color="#94A3B8" />
               </TouchableOpacity>
             )}
@@ -647,6 +649,7 @@ export default function HomeScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16 }}>
             {CATEGORIES.map((cat) => (
               <CategoryPillItem

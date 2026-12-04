@@ -378,7 +378,9 @@ export default function BuyOutdoorPassScreen() {
 
       {/* 4. Bottom Sticky Action Button */}
       <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-100 shadow-xl">
-        <View className="px-5 pt-3 pb-6">
+        <View
+          style={{ paddingBottom: Math.max(insets.bottom + 12, 24) }}
+          className="px-5 pt-3">
           <View className="mb-2.5 flex-row items-center justify-between">
             <View>
               <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -421,7 +423,7 @@ export default function BuyOutdoorPassScreen() {
           />
           <View
             style={{
-              paddingBottom: Math.max(insets.bottom, 24),
+              paddingBottom: Math.max(insets.bottom + 16, 28),
             }}
             className="rounded-t-[32px] bg-white px-5 pt-3 max-h-[85%] shadow-2xl">
             {/* Modal Drag Handle */}

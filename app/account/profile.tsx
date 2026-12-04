@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Image, ImageBackground, ActivityIndicator } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
-import { Container } from '@/components/modules/Container';
 import { useAuthStore } from '@/store/useAuthStore';
 import { checkUserStep } from '@/api/clientApi';
 import { useGetFavorites, useClientSubscriptions } from '@/hook/useClient';
@@ -20,6 +20,7 @@ interface MenuItem {
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user, setUser, logOut } = useAuthStore();
   const { data: favData } = useGetFavorites();
@@ -239,9 +240,9 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Container>
+    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
       {/* 1. Header */}
-      <View className="flex-row items-center justify-between pb-3 pt-2">
+      <View className="flex-row items-center justify-between px-4 pb-3 pt-2">
         <TouchableOpacity
           onPress={() => router.back()}
           className="h-10 w-10 items-center justify-center rounded-full"
@@ -255,11 +256,10 @@ export default function ProfileScreen() {
       </View>
 
       <ScrollView
+        className="flex-1 px-4"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: 'space-between',
-          paddingBottom: 16,
+          paddingBottom: 20,
         }}>
         {/* Top Content: Profile Card & Menu Items */}
         <View>
@@ -372,26 +372,29 @@ export default function ProfileScreen() {
             ))}
           </View>
         </View>
-
-        {/* 4. Logout Button (Anchored to the very bottom of the screen) */}
-        <View className="pt-6 pb-2">
-          <TouchableOpacity
-            onPress={handleLogout}
-            disabled={isLoggingOut}
-            activeOpacity={0.8}
-            className={`flex-row items-center justify-center rounded-2xl border border-slate-100 bg-[#F8FAFC] py-4 ${isLoggingOut ? 'opacity-60' : ''
-              }`}>
-            {isLoggingOut ? (
-              <ActivityIndicator size="small" color="#64748B" />
-            ) : (
-              <>
-                <Ionicons name="log-out-outline" size={20} color="#64748B" />
-                <Text className="ml-2 font-bold text-base text-[#64748B]">Logout</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
       </ScrollView>
-    </Container>
+
+      {/* 4. Logout Button (Anchored to the very bottom of the screen) */}
+      <View
+        style={{ paddingBottom: Math.max(insets.bottom + 12, 20) }}
+        className="border-t border-slate-100 bg-white px-4 pt-3">
+        <TouchableOpacity
+          onPress={handleLogout}
+          disabled={isLoggingOut}
+          activeOpacity={0.85}
+          className={`flex-row items-center justify-center rounded-2xl bg-[#E23744] py-4 shadow-sm ${
+            isLoggingOut ? 'opacity-60' : ''
+          }`}>
+          {isLoggingOut ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <>
+              <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
+              <Text className="ml-2 font-bold text-base text-white">Logout</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
   );
 }

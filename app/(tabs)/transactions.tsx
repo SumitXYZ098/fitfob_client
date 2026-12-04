@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   ScrollView,
   RefreshControl,
-  Platform,
   Modal,
   Image,
 } from 'react-native';
@@ -658,7 +657,7 @@ export default function TransactionsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingBottom: Platform.OS === 'ios' ? 90 : 80,
+          paddingBottom: Math.max(insets.bottom + 84, 110),
           paddingTop: 4,
         }}
         refreshControl={
@@ -846,7 +845,7 @@ export default function TransactionsScreen() {
           onPress={() => setFilterModalVisible(false)}
           className="flex-1 justify-end bg-black/40">
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
             className="rounded-t-3xl bg-white p-6 max-h-[90%]">
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="font-bold text-lg text-darkText">Filter by Date</Text>
@@ -1087,7 +1086,7 @@ export default function TransactionsScreen() {
             className="flex-1"
           />
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
             className="rounded-t-[32px] bg-white px-5 pt-3 max-h-[85%]">
             {/* Modal Drag Handle */}
             <View className="mb-3 items-center">

@@ -509,7 +509,10 @@ export default function ViewAllScreen() {
             className="font-regular flex-1 py-1.5 pr-2 text-sm text-darkText"
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} className="mr-1 p-1">
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              className="mr-1 p-1">
               <Ionicons name="close-circle" size={18} color="#9CA3AF" />
             </TouchableOpacity>
           )}
@@ -570,7 +573,7 @@ export default function ViewAllScreen() {
         }
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingBottom: 110,
+          paddingBottom: Math.max(insets.bottom + 92, 110),
         }}>
         {(isLoading || (isPending && !nearbyData)) ? (
           <View style={{ width: '100%' }}>
@@ -644,8 +647,9 @@ export default function ViewAllScreen() {
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={() => router.push('/gym/Mapviewscreen' as any)}
-        className="absolute bottom-6 self-center z-30 flex-row items-center rounded-full bg-[#E23744] px-6 py-3"
+        className="absolute self-center z-30 flex-row items-center rounded-full bg-[#E23744] px-6 py-3"
         style={{
+          bottom: Math.max(insets.bottom + 16, 24),
           shadowColor: '#E23744',
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.35,
@@ -678,7 +682,7 @@ export default function ViewAllScreen() {
         onRequestClose={() => setIsFilterModalVisible(false)}>
         <View className="flex-1 justify-end" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
             className="rounded-t-3xl bg-white p-5">
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="font-bold text-xl text-darkText">Filter & Sort</Text>

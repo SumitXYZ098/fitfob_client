@@ -324,7 +324,10 @@ export default function Mapviewscreen() {
             className="font-regular flex-1 py-0.5 pr-2 text-sm text-darkText"
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} className="p-0.5">
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              className="p-0.5">
               <Ionicons name="close-circle" size={17} color="#9CA3AF" />
             </TouchableOpacity>
           )}
@@ -437,7 +440,7 @@ export default function Mapviewscreen() {
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 12,
-            paddingBottom: 70,
+            paddingBottom: Math.max(insets.bottom + 84, 96),
           }}>
           {(isLoading || (isPending && !nearbyData)) ? (
             <View>
@@ -480,8 +483,9 @@ export default function Mapviewscreen() {
         <TouchableOpacity
           activeOpacity={0.9}
           onPress={() => snapTo('half')}
-          className="absolute bottom-7 self-center z-30 flex-row items-center rounded-full bg-[#E23744] px-6 py-3.5 shadow-lg"
+          className="absolute self-center z-30 flex-row items-center rounded-full bg-[#E23744] px-6 py-3.5 shadow-lg"
           style={{
+            bottom: Math.max(insets.bottom + 16, 28),
             shadowColor: '#E23744',
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.35,
@@ -503,7 +507,7 @@ export default function Mapviewscreen() {
         onRequestClose={() => setIsFilterModalVisible(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
             className="rounded-t-3xl bg-white p-5">
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="font-bold text-xl text-darkText">Filter & Sort</Text>

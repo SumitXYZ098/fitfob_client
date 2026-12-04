@@ -721,7 +721,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
               style={{ flex: 1 }}
             />
             <View
-              style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+              style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
               className="rounded-t-[32px] bg-white p-6 shadow-2xl">
                 {/* Drag Handle Indicator */}
                 <View className="mb-4 items-center">
