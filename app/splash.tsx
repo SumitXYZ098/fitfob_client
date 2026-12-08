@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useAuthStore } from '@/store/useAuthStore';
+import { consumePendingNotificationTarget } from '@/services/notificationNavigation';
 
 export default function Splash() {
   const router = useRouter();
@@ -54,7 +55,15 @@ export default function Splash() {
       if (!user) {
         router.replace('/welcome');
       } else if (user.verification_status === 'approved') {
-        router.replace('/(tabs)');
+        const pendingTarget = consumePendingNotificationTarget();
+        if (pendingTarget) {
+          router.replace({
+            pathname: pendingTarget.pathname as any,
+            params: pendingTarget.params,
+          });
+        } else {
+          router.replace('/(tabs)');
+        }
       } else if (user.verification_status === 'in-review') {
         router.replace('/onBoardingScreen/UnderReview');
       } else {

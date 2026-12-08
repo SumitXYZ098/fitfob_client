@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import '../global.css';
 import { View, ActivityIndicator } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -13,15 +13,25 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useEnvStore } from '@/store/useEnvStore';
 import {
   registerDeviceTokenWithBackend,
-  setupFirebaseNotificationListeners,
+  setupNotificationListeners,
 } from '@/services/notificationService';
+import {
+  consumePendingNotificationTarget,
+  queueNotificationTarget,
+  resolveClientNotificationTarget,
+  subscribePendingNotificationTarget,
+} from '@/services/notificationNavigation';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function Layout() {
+  const router = useRouter();
+  const segments = useSegments();
+  const rootNavigationState = useRootNavigationState();
   const { user, isInitializing, initializeAuth } = useAuthStore();
   const isEnvInitialized = useEnvStore((state) => state.isEnvInitialized);
   const initializeEnv = useEnvStore((state) => state.initializeEnv);
+  const [pendingNotifTick, setPendingNotifTick] = useState(0);
 
   const [loaded, fontError] = useFonts({
     'PlusJakartaSans-Regular': require('../assets/fonts/PlusJakartaSans-Regular.ttf'),
@@ -38,13 +48,78 @@ export default function Layout() {
   }, [initializeEnv, initializeAuth]);
 
   useEffect(() => {
-    const unsubscribe = setupFirebaseNotificationListeners();
+    const unsubPending = subscribePendingNotificationTarget(() => {
+      setPendingNotifTick((n) => n + 1);
+    });
+
+    const invalidateCheckinQueries = () => {
+      queryClient.invalidateQueries({ queryKey: ['client-my-checkins'] });
+      queryClient.invalidateQueries({ queryKey: ['client-verified-qr'] });
+      queryClient.invalidateQueries({ queryKey: ['client-subscriptions'] });
+      queryClient.invalidateQueries({ queryKey: ['client-pending-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['gym-detail'] });
+    };
+
+    const unsubscribe = setupNotificationListeners(
+      (payload) => {
+        const target = resolveClientNotificationTarget(payload);
+        if (!target) return;
+
+        invalidateCheckinQueries();
+
+        // Foreground requirement: automatically navigate to the Visit Screen on QR check-in
+        if (target.isCheckinVisit) {
+          queueNotificationTarget(target);
+        }
+      },
+      (payload) => {
+        const target = resolveClientNotificationTarget(payload);
+        if (!target) return;
+
+        invalidateCheckinQueries();
+        queueNotificationTarget(target);
+      }
+    );
+
     return () => {
+      unsubPending();
       if (typeof unsubscribe === 'function') {
         unsubscribe();
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!loaded || isInitializing || !isEnvInitialized || !rootNavigationState?.key) {
+      return;
+    }
+    if (!user?.token || user.verification_status !== 'approved') {
+      return;
+    }
+    // Wait until splash screen completes and app transitions into an authenticated screen
+    const firstSegment = segments[0];
+    if (!firstSegment || firstSegment === 'splash') {
+      return;
+    }
+
+    const target = consumePendingNotificationTarget();
+    if (target) {
+      router.navigate({
+        pathname: target.pathname as any,
+        params: target.params,
+      });
+    }
+  }, [
+    loaded,
+    isInitializing,
+    isEnvInitialized,
+    rootNavigationState?.key,
+    user?.token,
+    user?.verification_status,
+    segments,
+    pendingNotifTick,
+    router,
+  ]);
 
   useEffect(() => {
     if (user?.token) {

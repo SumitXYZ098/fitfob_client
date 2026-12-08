@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -216,8 +216,14 @@ const formatDetailDate = (dateStr?: string | null) => {
 
 export default function TransactionsScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    tab?: string;
+    checkinId?: string;
+    refreshTs?: string;
+  }>();
   const insets = useSafeAreaInsets();
   const soundWebViewRef = React.useRef<any>(null);
+  const lastHandledNotifRef = useRef<string>('');
 
   const playRefreshFeedback = useCallback(() => {
     try {
@@ -299,6 +305,39 @@ export default function TransactionsScreen() {
     if (Array.isArray(checkinsData.data)) return checkinsData.data;
     return [];
   }, [checkinsData]);
+
+  // Ensure notification navigation forces Visits tab, refreshes data, and opens matching visit if present
+  useEffect(() => {
+    if (params.tab === 'visits' || params.checkinId) {
+      setActiveTab('visits');
+    }
+    if (params.refreshTs) {
+      const triggerKey = `${params.refreshTs}:${params.checkinId || ''}`;
+      if (lastHandledNotifRef.current !== triggerKey) {
+        refetchCheckins();
+        if (!params.checkinId) {
+          lastHandledNotifRef.current = triggerKey;
+        }
+      }
+    }
+  }, [params.tab, params.checkinId, params.refreshTs, refetchCheckins]);
+
+  useEffect(() => {
+    if (!params.checkinId || checkins.length === 0) return;
+    const matchKey = `${params.refreshTs || ''}:${params.checkinId}`;
+    if (lastHandledNotifRef.current === matchKey) return;
+
+    const matched = checkins.find(
+      (c) =>
+        String(c.documentId || '') === String(params.checkinId) ||
+        String(c.id || '') === String(params.checkinId)
+    );
+    if (matched) {
+      lastHandledNotifRef.current = matchKey;
+      setActiveTab('visits');
+      setSelectedVisit(matched);
+    }
+  }, [params.checkinId, params.refreshTs, checkins]);
 
   // Extract available months dynamically
   const monthOptions = useMemo(() => {

@@ -346,7 +346,10 @@ export async function sendLocalNotification(
       content: {
         title,
         body,
-        data,
+        data: {
+          ...data,
+          _fromFcmForeground: 'true',
+        },
         sound: 'default',
         color: '#F6163C',
         ...(imageUrl
@@ -369,28 +372,115 @@ export async function sendLocalNotification(
 }
 
 /**
- * Attaches Firebase foreground notification and token refresh listeners.
+ * Attaches Expo & Firebase foreground, background, and killed-state notification listeners.
  * Returns a cleanup function.
  */
-export function setupFirebaseNotificationListeners(
-  onNotificationReceived?: (message: any) => void
+export function setupNotificationListeners(
+  onNotificationReceived?: (payload: any) => void,
+  onNotificationOpened?: (payload: any) => void
 ) {
   const unsubscribers: Array<() => void> = [];
 
+  // 1. Expo Notifications - Foreground & tap listeners
+  if (Notifications?.addNotificationReceivedListener) {
+    try {
+      const sub = Notifications.addNotificationReceivedListener((notification) => {
+        const data: any = notification?.request?.content?.data || {};
+        // Avoid double handling local banners re-emitted from FCM onMessage
+        if (data?._fromFcmForeground === 'true') {
+          return;
+        }
+        console.log('🔔 [Expo Notification] Foreground received:', notification);
+        if (onNotificationReceived) {
+          onNotificationReceived(notification);
+        }
+      });
+      unsubscribers.push(() => sub.remove());
+    } catch (err) {
+      console.warn('⚠️ Failed to add Expo notification received listener:', err);
+    }
+  }
+
+  if (Notifications?.addNotificationResponseReceivedListener) {
+    try {
+      const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+        if (
+          Notifications?.DEFAULT_ACTION_IDENTIFIER &&
+          response?.actionIdentifier &&
+          response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
+        ) {
+          return;
+        }
+        console.log('📲 [Expo Notification] User tapped notification:', response);
+        if (onNotificationOpened) {
+          onNotificationOpened(response);
+        }
+      });
+      unsubscribers.push(() => sub.remove());
+    } catch (err) {
+      console.warn('⚠️ Failed to add Expo notification response listener:', err);
+    }
+  }
+
+  if (Notifications?.getLastNotificationResponseAsync) {
+    try {
+      Notifications.getLastNotificationResponseAsync()
+        .then((response) => {
+          if (
+            response &&
+            (!Notifications?.DEFAULT_ACTION_IDENTIFIER ||
+              !response.actionIdentifier ||
+              response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER)
+          ) {
+            console.log('📲 [Expo Notification] App opened from killed state:', response);
+            if (onNotificationOpened) {
+              onNotificationOpened(response);
+            }
+          }
+        })
+        .catch(() => {});
+    } catch (err) {
+      console.warn('⚠️ Failed checking last Expo notification response:', err);
+    }
+  }
+
+  // 2. Firebase FCM Listeners (native Dev/Production builds)
   try {
     const messaging = getFirebaseMessaging();
-    if (!messaging) return () => {};
+    if (!messaging) {
+      return () => {
+        unsubscribers.forEach((unsub) => {
+          try {
+            unsub();
+          } catch (e) {}
+        });
+      };
+    }
 
     let messagingInstance: any = null;
     try {
       messagingInstance = messaging();
     } catch {
-      return () => {};
+      return () => {
+        unsubscribers.forEach((unsub) => {
+          try {
+            unsub();
+          } catch (e) {}
+        });
+      };
     }
 
-    if (!messagingInstance) return () => {};
+    if (!messagingInstance) {
+      return () => {
+        unsubscribers.forEach((unsub) => {
+          try {
+            unsub();
+          } catch (e) {}
+        });
+      };
+    }
 
-    // 1. Foreground message handler
+    // 2a. FCM Foreground message handler
     if (typeof messagingInstance.onMessage === 'function') {
       try {
         const unsubMessage = messagingInstance.onMessage(async (remoteMessage: any) => {
@@ -422,7 +512,7 @@ export function setupFirebaseNotificationListeners(
       }
     }
 
-    // 2. Token refresh listener
+    // 2b. FCM Token refresh listener
     if (typeof messagingInstance.onTokenRefresh === 'function') {
       try {
         const unsubRefresh = messagingInstance.onTokenRefresh(async (newToken: string) => {
@@ -435,11 +525,14 @@ export function setupFirebaseNotificationListeners(
       }
     }
 
-    // 3. User clicked notification when app was in background
+    // 2c. User tapped notification when app was in background
     if (typeof messagingInstance.onNotificationOpenedApp === 'function') {
       try {
         const unsubOpen = messagingInstance.onNotificationOpenedApp((remoteMessage: any) => {
           console.log('📲 [Firebase FCM] Notification opened app from background:', remoteMessage);
+          if (onNotificationOpened) {
+            onNotificationOpened(remoteMessage);
+          }
         });
         unsubscribers.push(unsubOpen);
       } catch (err) {
@@ -447,7 +540,7 @@ export function setupFirebaseNotificationListeners(
       }
     }
 
-    // 4. User clicked notification when app was quit/killed
+    // 2d. User tapped notification when app was quit/killed
     if (typeof messagingInstance.getInitialNotification === 'function') {
       try {
         messagingInstance
@@ -458,6 +551,9 @@ export function setupFirebaseNotificationListeners(
                 '📲 [Firebase FCM] Notification opened app from quit state:',
                 remoteMessage
               );
+              if (onNotificationOpened) {
+                onNotificationOpened(remoteMessage);
+              }
             }
           })
           .catch(() => {});
@@ -477,3 +573,6 @@ export function setupFirebaseNotificationListeners(
     });
   };
 }
+
+// Backward compatibility alias
+export const setupFirebaseNotificationListeners = setupNotificationListeners;
