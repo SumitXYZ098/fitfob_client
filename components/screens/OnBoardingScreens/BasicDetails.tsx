@@ -1,6 +1,8 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import { useAuthStore } from '@/store/useAuthStore';
+import { useEnvStore } from '@/store/useEnvStore';
 import { Ionicons } from '@expo/vector-icons';
-import { useState, forwardRef, useImperativeHandle, useEffect, useRef } from 'react';
+import { useState, forwardRef, useImperativeHandle, useEffect, useRef, type ComponentRef } from 'react';
 import {
   TextInput,
   TouchableOpacity,
@@ -59,6 +61,9 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
   ({ prefill, onVerificationChange, onSaveData }, ref) => {
     const insets = useSafeAreaInsets();
     const { user, setUser } = useAuthStore();
+    const environment = useEnvStore((state) => state.environment);
+    const isPhoneVerificationDisabled =
+      environment === 'development' || environment === 'test';
     const { mutateAsync } = useClientBasicDetails();
     const sendOtpMutation = useClientSendOtp();
     const resendOtpMutation = useClientResendOtp();
@@ -142,8 +147,16 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
       Boolean(prefill?.isEmailVerified) || Boolean(prefill?.user?.email) || Boolean(user?.email)
     );
     const [isPhoneVerified, setIsPhoneVerified] = useState<boolean>(
-      Boolean(prefill?.isPhoneVerified) || Boolean(prefill?.user?.phoneNumber) || Boolean(user?.phoneNumber)
+      isPhoneVerificationDisabled ||
+        Boolean(prefill?.isPhoneVerified) ||
+        Boolean(prefill?.user?.phoneNumber) ||
+        Boolean(user?.phoneNumber)
     );
+
+    const effectiveIsPhoneVerified = isPhoneVerificationDisabled || isPhoneVerified;
+    const isPhoneLocked = isPhoneVerificationDisabled
+      ? Boolean(prefill?.phoneNumber || signupPhoneRaw)
+      : isPhoneVerified;
 
     // BottomSheet Modal states
     const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
@@ -151,7 +164,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
     const [isSendingOtp, setIsSendingOtp] = useState<'phone' | 'email' | null>(null);
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
     const [timer, setTimer] = useState(60);
-    const otpInputRefs = useRef<(TextInput | null)[]>([]);
+    const otpInputRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
 
     useEffect(() => {
       if (prefill) {
@@ -190,7 +203,13 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
     }, [prefill?.email, user?.email, email, isEmailSignUp]);
 
     // Track overall verification to enable/disable "Next" button
-    const isFullyVerified = isEmailSignUp ? isPhoneVerified : isEmailVerified;
+    const isFullyVerified = isEmailSignUp ? effectiveIsPhoneVerified : isEmailVerified;
+
+    useEffect(() => {
+      if (isPhoneVerificationDisabled) {
+        setIsPhoneVerified(true);
+      }
+    }, [isPhoneVerificationDisabled]);
 
     useEffect(() => {
       onVerificationChange?.(isFullyVerified);
@@ -221,6 +240,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
       if (isSendingOtp || resendOtpMutation.isPending) return;
 
       if (type === 'phone') {
+        if (isPhoneVerificationDisabled) return;
         if (!cleanPhoneDigits) {
           Alert.alert('Phone Required', 'Please enter your phone number.');
           return;
@@ -420,7 +440,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
           Alert.alert('Verification Required', 'Please verify your email address before proceeding.');
           return false;
         }
-        if (!isPhoneVerified) {
+        if (!effectiveIsPhoneVerified) {
           Alert.alert(
             'Verification Required',
             'Please verify your phone number with OTP before proceeding.'
@@ -568,7 +588,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
         <View className="mt-4">
           <View className="mb-1 flex-row items-center justify-between">
             <Text className="font-medium text-slate-400">Phone Number</Text>
-            {isPhoneVerified ? (
+            {effectiveIsPhoneVerified ? (
               <View className="flex-row items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 border border-emerald-200">
                 <Ionicons name="checkmark-circle" size={12} color="#10B981" />
                 <Text className="font-semibold text-xs text-emerald-600">Verified</Text>
@@ -581,11 +601,11 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
             )}
           </View>
           <View
-            className={`h-16 flex-row items-center rounded-2xl border px-4 ${isPhoneVerified ? 'border-slate-200 bg-slate-100/80' : 'border-slate-200 bg-white'
+            className={`h-16 flex-row items-center rounded-2xl border px-4 ${isPhoneLocked ? 'border-slate-200 bg-slate-100/80' : 'border-slate-200 bg-white'
               }`}>
             {/* Country Selector with Flag and Arrow */}
             <View
-              pointerEvents={isPhoneVerified ? 'none' : 'auto'}
+              pointerEvents={isPhoneLocked ? 'none' : 'auto'}
               className="flex-row items-center">
               <CountryPicker
                 countryCode={countryCode}
@@ -602,7 +622,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
               <Ionicons
                 name="chevron-down"
                 size={16}
-                color={isPhoneVerified ? '#94a3b8' : '#475569'}
+                color={isPhoneLocked ? '#94a3b8' : '#475569'}
                 className="ml-1"
               />
             </View>
@@ -619,16 +639,16 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
               placeholderTextColor="#94a3b8"
               keyboardType="phone-pad"
               value={phoneNumber}
-              editable={!isPhoneVerified}
+              editable={!isPhoneLocked}
               onChangeText={(text) => setPhoneNumber(text.replace(/\D/g, ''))}
               maxLength={requiredPhoneLength}
-              className={`h-full flex-1 ${isPhoneVerified ? 'text-slate-600' : 'text-slate-900'}`}
+              className={`h-full flex-1 ${isPhoneLocked ? 'text-slate-600' : 'text-slate-900'}`}
             />
 
-            {/* Send OTP button or Lock icon */}
-            {isPhoneVerified ? (
+            {/* Send OTP button or Lock icon (disabled on Dev/Test environments) */}
+            {isPhoneLocked ? (
               <Ionicons name="lock-closed-outline" size={18} color="#94a3b8" />
-            ) : (
+            ) : !isPhoneVerificationDisabled ? (
               <TouchableOpacity
                 onPress={() => handleSendOtp('phone')}
                 disabled={!isPhoneLengthValid || isPhoneSending || isEmailSending}
@@ -647,7 +667,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
                   </Text>
                 )}
               </TouchableOpacity>
-            )}
+            ) : null}
           </View>
         </View>
 
@@ -777,7 +797,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
 
                 {/* Resend OTP & Timer */}
                 <View className="mb-6 flex-row items-center justify-center">
-                  <Text className="text-sm text-slate-500">Didn't receive the code? </Text>
+                  <Text className="text-sm text-slate-500">Didn&apos;t receive the code? </Text>
                   {timer > 0 ? (
                     <Text className="font-semibold text-sm text-slate-400">
                       Resend in {timer}s

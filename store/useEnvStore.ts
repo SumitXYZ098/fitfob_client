@@ -6,12 +6,12 @@ export type AppEnvironment = 'development' | 'test' | 'production';
 export interface EnvironmentMeta {
   key: AppEnvironment;
   label: string;
-  shortLabel: string;
+  shortLabel?: string;
   tapCount: number;
   baseUrl: string;
-  badgeBg: string;
-  badgeText: string;
-  accentColor: string;
+  badgeBg?: string;
+  badgeText?: string;
+  accentColor?: string;
 }
 
 const sanitizeUrl = (url?: string, fallback = 'https://backend.fitfob.com'): string => {
@@ -23,23 +23,15 @@ export const ENV_CONFIG: Record<AppEnvironment, EnvironmentMeta> = {
   production: {
     key: 'production',
     label: 'Production',
-    shortLabel: 'PROD',
     tapCount: 0,
-    baseUrl: sanitizeUrl(
-      process.env.EXPO_PUBLIC_API_URL_PROD || process.env.EXPO_PUBLIC_API_URL,
-    ),
-    badgeBg: '#ECFDF5',
-    badgeText: '#047857',
-    accentColor: '#10B981',
+    baseUrl: sanitizeUrl(process.env.EXPO_PUBLIC_API_URL_PROD || process.env.EXPO_PUBLIC_API_URL),
   },
   development: {
     key: 'development',
     label: 'Development',
     shortLabel: 'DEV',
     tapCount: 5,
-    baseUrl: sanitizeUrl(
-      process.env.EXPO_PUBLIC_API_URL_DEV,
-    ),
+    baseUrl: sanitizeUrl(process.env.EXPO_PUBLIC_API_URL_DEV),
     badgeBg: '#EFF6FF',
     badgeText: '#1D4ED8',
     accentColor: '#3B82F6',
@@ -49,9 +41,7 @@ export const ENV_CONFIG: Record<AppEnvironment, EnvironmentMeta> = {
     label: 'Test',
     shortLabel: 'TEST',
     tapCount: 7,
-    baseUrl: sanitizeUrl(
-      process.env.EXPO_PUBLIC_API_URL_TEST,
-    ),
+    baseUrl: sanitizeUrl(process.env.EXPO_PUBLIC_API_URL_TEST),
     badgeBg: '#FFFBEB',
     badgeText: '#B45309',
     accentColor: '#F59E0B',

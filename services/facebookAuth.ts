@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { NativeModules } from 'react-native';
+
 let LoginManager: any = null;
 let AccessToken: any = null;
 
@@ -16,7 +18,7 @@ export const facebookAuthService = {
    * Triggers the native Facebook Login flow and returns the Access Token and User ID.
    */
   signIn: async (): Promise<{ accessToken: string; userID: string }> => {
-    if (!LoginManager || !AccessToken) {
+    if (!LoginManager || !AccessToken || !NativeModules.FBLoginManager) {
       throw new Error(
         'Facebook Login is not supported in Expo Go. Please test this feature using an Expo Development Build (run:android / run:ios).'
       );
@@ -82,11 +84,11 @@ export const facebookAuthService = {
    * Logs the user out of the Facebook SDK session.
    */
   signOut: async (): Promise<void> => {
-    if (!LoginManager) return;
+    if (!LoginManager || !NativeModules.FBLoginManager) return;
     try {
       LoginManager.logOut();
     } catch (error: any) {
-      throw new Error(error.message || 'An error occurred during Facebook Sign-Out.');
+      console.warn('Facebook sign-out skipped:', error?.message || error);
     }
   },
 };

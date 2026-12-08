@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '@/store/useAuthStore';
+import { EnvironmentFooter } from '@/components/EnvironmentFooter';
 
 interface SlideData {
   id: string;
@@ -331,6 +332,9 @@ export default function Welcome() {
                 </Pressable>
               </View>
             </View>
+
+            {/* Change Enviroment */}
+            <EnvironmentFooter appName="FitFob" appType="client" />
           </View>
         </LinearGradient>
       </View>
