@@ -7,6 +7,7 @@ import {
   Alert,
   RefreshControl,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -276,11 +277,13 @@ export default function MembershipScreen() {
           </View>
         ) : subscriptions.length === 0 ? (
           /* Empty State */
-          <View className="py-16 items-center justify-center px-4">
-            <View className="h-20 w-20 items-center justify-center rounded-full bg-red-50 mb-4">
-              <Ionicons name="card-outline" size={40} color="#E23744" />
-            </View>
-            <Text className="font-bold text-lg text-slate-800 text-center">
+          <View className="py-10 items-center justify-center px-4">
+            <Image
+              source={require('@/assets/images/empty_membership_3d.jpg')}
+              style={{ width: 210, height: 210, backgroundColor: 'transparent' }}
+              resizeMode="contain"
+            />
+            <Text className="mt-2 font-bold text-lg text-slate-800 text-center">
               No Memberships Found
             </Text>
             <Text className="mt-1.5 text-xs text-slate-500 text-center leading-relaxed max-w-[280px]">

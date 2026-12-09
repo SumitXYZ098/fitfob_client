@@ -16,7 +16,10 @@ import GradientDivider from '@/components/GradientDivider';
 import { createMembershipCheckoutBuy } from '@/api/clientApi';
 import { openRazorpayPayment } from '@/services/razorpayService';
 import { useAuthStore } from '@/store/useAuthStore';
-import { removeIdempotencyKey } from '@/utility/idempotency';
+import {
+  getOrGenerateIdempotencyKey,
+  removeIdempotencyKey,
+} from '@/utility/idempotency';
 
 export default function PaymentScreen() {
   const router = useRouter();
@@ -29,8 +32,6 @@ export default function PaymentScreen() {
   const visits = parseInt((params.visits as string) || '7', 10);
   const membershipTier = (params.membershipTier as string) || 'Premium Membership';
   const passTitle = (params.passTitle as string) || 'Premium Outdoor Pass';
-  const localPlanDocumentId = (params.planDocumentId as string) || '';
-  const outdoorPlanDocumentId = (params.outdoorPlanDocumentId as string) || '';
 
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -47,9 +48,13 @@ export default function PaymentScreen() {
 
       // 1. If order not created yet, create it now
       if (!orderId || !keyId) {
+        const gymContractPlanRate = (params.gymContractPlanRate as string) || '';
+        const idempotencyKey = await getOrGenerateIdempotencyKey(gymContractPlanRate);
         const payload = {
-          local_membership_plan: localPlanDocumentId,
-          ...(outdoorPlanDocumentId ? { outdoor_membership_plan: outdoorPlanDocumentId } : {}),
+          data: {
+            gym_contract_plan_rate: gymContractPlanRate,
+            idempotencyKey,
+          },
         };
 
         console.log('💳 Creating Razorpay Order for method:', methodName, payload);
@@ -134,37 +139,10 @@ export default function PaymentScreen() {
           nativeErr?.message?.includes('RNRazorpayCheckout');
 
         if (isUnlinked) {
-          // Fallback simulation in Expo Go
-          console.log('Simulating payment success in Expo Go dev mode');
-          await removeIdempotencyKey(params.gymContractPlanRate as string);
-          const generatedPassId = `DEV-${Date.now()}`;
-          setActivePass({
-            id: generatedPassId,
-            passName: passTitle,
-            tierId: 'premium',
-            visits,
-            totalVisits: visits,
-            expiresOn: '30 Days',
-            price: totalAmount,
-            location: gymName,
-            isPaused: false,
-            purchasedAt: new Date().toISOString(),
-          });
-
           Toast.show({
-            type: 'success',
-            text1: 'Payment Successful! 🎉',
-            text2: `Dev simulation via ${methodName}`,
-          });
-
-          router.replace({
-            pathname: '/membership/gym-verification' as any,
-            params: {
-              gymName,
-              location: gymName,
-              passId: generatedPassId,
-              orderId,
-            },
+            type: 'error',
+            text1: 'Razorpay Requires APK Build',
+            text2: 'Native Razorpay checkout cannot run in Expo Go. Please test in the Android APK.',
           });
           return;
         }

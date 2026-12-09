@@ -220,10 +220,10 @@ export default function BuyMembershipScreen() {
         selectedPlanName: planTitle,
         selectedPlanPrice: planPrice,
         duration: planDuration,
-        initialMode: 'gym',
+        initialMode: 'online',
         planDocumentId: planPriceDocId,
         membership_plan_price: planPriceDocId,
-        gymContract: selectedContract,
+        gymContract: selectedContract || (params.gymContract as string) || '',
         planKey: selectedClubPlan?.plan || '',
       },
     });

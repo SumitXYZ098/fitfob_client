@@ -9,6 +9,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import Toast from 'react-native-toast-message';
 import GradientDivider from '@/components/GradientDivider';
 import { createMembershipCheckoutBuy } from '@/api/clientApi';
@@ -22,6 +23,7 @@ import {
 
 export default function ReviewAndBuyScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const { user } = useAuthStore();
@@ -39,8 +41,6 @@ export default function ReviewAndBuyScreen() {
   const validityDays = (params.validityDays as string) || '15';
   const outdoorPassPrice = parseFloat((params.outdoorPassPrice as string) || '1399');
 
-  const localPlanDocumentId = (params.planDocumentId as string) || '';
-  const outdoorPlanDocumentId = (params.outdoorPlanDocumentId as string) || '';
   const gymContractPlanRate = (params.gymContract as string) || '';
 
   const hasOutdoorPass = outdoorPassPrice > 0;
@@ -109,6 +109,10 @@ export default function ReviewAndBuyScreen() {
         // Remove idempotency key from local storage after successful payment
         await removeIdempotencyKey(gymContractPlanRate);
 
+        queryClient.invalidateQueries({ queryKey: ['client-subscriptions'] });
+        queryClient.invalidateQueries({ queryKey: ['gym-detail'] });
+        queryClient.invalidateQueries({ queryKey: ['club-detail'] });
+
         // Store active pass if outdoor pass was included
         const generatedPassId = paymentResult.razorpay_payment_id || `FF-${Date.now()}`;
         if (hasOutdoorPass) {
@@ -150,28 +154,10 @@ export default function ReviewAndBuyScreen() {
           nativeError?.message?.includes('RNRazorpayCheckout');
 
         if (isUnlinked) {
-          // If testing in standard Expo Go, navigate to payment screen with order data
           Toast.show({
-            type: 'info',
-            text1: 'Order Created',
-            text2: `Order: ${razorpayOrderId}. Use Dev Build for native Razorpay modal.`,
-          });
-          router.push({
-            pathname: '/membership/payment' as any,
-            params: {
-              totalAmount: totalAmount.toString(),
-              gymName,
-              membershipTier,
-              passTitle,
-              visits,
-              razorpayOrderId,
-              razorpayKeyId,
-              totalAmountInPaise: totalAmountInPaise.toString(),
-              currency,
-              planDocumentId: localPlanDocumentId,
-              outdoorPlanDocumentId,
-              gymContractPlanRate,
-            },
+            type: 'error',
+            text1: 'Razorpay Requires APK Build',
+            text2: 'Native Razorpay checkout cannot run in Expo Go. Please test in the Android APK.',
           });
           return;
         }

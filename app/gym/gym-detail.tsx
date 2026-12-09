@@ -447,7 +447,7 @@ export default function GymDetailScreen() {
               monthDuration: info.monthDuration,
               isActive: p.isActive !== false,
               validUpto: info.validUpto,
-
+              gymContract: p.gymContractPlanRateDocumentId || p.gymContract,
             };
           })
           .sort((a, b) => a.monthDuration - b.monthDuration);

@@ -920,18 +920,16 @@ export default function MyFreeTrialsScreen() {
                     alignItems: 'center',
                     marginBottom: 16,
                   }}>
-                  <View
+                  <Image
+                    source={require('@/assets/images/empty_free_trials_3d.jpg')}
                     style={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: 25,
-                      backgroundColor: '#FEE2E2',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginBottom: 10,
-                    }}>
-                    <Ionicons name="calendar-outline" size={24} color="#F6163C" />
-                  </View>
+                      width: 136,
+                      height: 136,
+                      backgroundColor: 'transparent',
+                      marginBottom: 4,
+                    }}
+                    resizeMode="contain"
+                  />
                   <Text style={{ fontSize: 15, fontWeight: '700', color: '#0F172A' }}>
                     No upcoming free trials
                   </Text>

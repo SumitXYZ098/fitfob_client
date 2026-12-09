@@ -7,6 +7,7 @@ import {
   RefreshControl,
   TextInput,
   StatusBar,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -105,12 +106,14 @@ export default function FavoritesScreen() {
     });
   };
 
+  const isEmptyState = !isLoading && favoriteGyms.length === 0;
+
   return (
-    <SafeAreaView className="flex-1 bg-[#FAF7F8]" edges={['top']}>
+    <SafeAreaView className={`flex-1 ${isEmptyState ? 'bg-white' : 'bg-[#FAF7F8]'}`} edges={['top']}>
       <StatusBar barStyle="dark-content" />
 
       {/* 1. Header Bar */}
-      <View className="flex-row items-center justify-between border-b border-gray-100 bg-[#FAF7F8] px-4 pb-3 pt-2">
+      <View className={`flex-row items-center justify-between border-b border-gray-100 ${isEmptyState ? 'bg-white' : 'bg-[#FAF7F8]'} px-4 pb-3 pt-2`}>
         <TouchableOpacity
           onPress={() => router.back()}
           className="h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm"
@@ -207,11 +210,13 @@ export default function FavoritesScreen() {
           </View>
         ) : (
           /* Zero Favorites Empty State */
-          <View className="my-auto items-center justify-center py-10 px-4">
-            <View className="mb-4 h-24 w-24 items-center justify-center rounded-full bg-[#FFEAEF] shadow-sm">
-              <Ionicons name="heart-dislike-outline" size={44} color="#E23744" />
-            </View>
-            <Text className="text-center font-bold text-xl text-slate-900">
+          <View className="my-auto items-center justify-center py-8 px-4">
+            <Image
+              source={require('@/assets/images/empty_favorite_gyms_3d.jpg')}
+              style={{ width: 210, height: 210, backgroundColor: 'transparent' }}
+              resizeMode="contain"
+            />
+            <Text className="mt-2 text-center font-bold text-xl text-slate-900">
               No Favorites Yet
             </Text>
             <Text className="mt-2 max-w-[280px] text-center font-regular text-sm text-slate-500 leading-6">
