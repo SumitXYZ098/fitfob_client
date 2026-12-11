@@ -13,6 +13,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import GradientDivider from '@/components/GradientDivider';
 import Toast from 'react-native-toast-message';
 import { useClientPendingApprovals } from '@/hook/useClient';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 type DurationTab = 'monthly' | '3months' | '6months' | 'annual';
 
@@ -553,7 +554,7 @@ export default function BuyMembershipScreen() {
           />
           <View
             style={{
-              paddingBottom: Math.max(insets.bottom + 16, 28),
+              paddingBottom: getBottomSheetPadding(insets.bottom),
             }}
             className="rounded-t-[32px] bg-white px-6 pt-4 shadow-2xl">
             {/* Modal Drag Handle */}

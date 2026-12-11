@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import GradientDivider from '@/components/GradientDivider';
 import { useOutdoorMembershipPlans } from '@/hook/useClient';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 interface PassOption {
   id: 'premium' | 'luxury';
@@ -423,7 +424,7 @@ export default function BuyOutdoorPassScreen() {
           />
           <View
             style={{
-              paddingBottom: Math.max(insets.bottom + 16, 28),
+              paddingBottom: getBottomSheetPadding(insets.bottom),
             }}
             className="rounded-t-[32px] bg-white px-5 pt-3 max-h-[85%] shadow-2xl">
             {/* Modal Drag Handle */}

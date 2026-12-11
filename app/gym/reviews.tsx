@@ -17,6 +17,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useGymDetail } from '@/hook/useClient';
 import GradientDivider from '@/components/GradientDivider';
 import { formatGymTitle } from '@/components/GymCard';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 interface ReviewItem {
   id: string;
@@ -587,7 +588,7 @@ export default function ReviewsScreen() {
             className="flex-1"
           />
           <View
-            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
+            style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
             className="rounded-t-[32px] bg-white p-5 max-h-[85%] shadow-2xl">
             {/* Modal Drag Handle */}
             <View className="mb-3 items-center">

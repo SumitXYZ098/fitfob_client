@@ -21,6 +21,7 @@ import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
 import AllGymsMapView, { AllGymsMapViewHandle, MapGymItem } from '@/components/modules/AllGymsMapView';
 import { useNearbyGyms, useGetFavorites, extractFavoriteIds } from '@/hook/useClient';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 import CategoryPillItem, { CATEGORIES, CategoryOption } from '@/components/CategoryPillItem';
 import GymCard, {
   GymCardSkeleton,
@@ -440,7 +441,7 @@ export default function Mapviewscreen() {
           contentContainerStyle={{
             paddingHorizontal: 16,
             paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom + 84, 96),
+            paddingBottom: getBottomSheetPadding(insets.bottom) + 56,
           }}>
           {(isLoading || (isPending && !nearbyData)) ? (
             <View>
@@ -485,7 +486,7 @@ export default function Mapviewscreen() {
           onPress={() => snapTo('half')}
           className="absolute self-center z-30 flex-row items-center rounded-full bg-[#E23744] px-6 py-3.5 shadow-lg"
           style={{
-            bottom: Math.max(insets.bottom + 16, 28),
+            bottom: getBottomSheetPadding(insets.bottom),
             shadowColor: '#E23744',
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.35,
@@ -507,7 +508,7 @@ export default function Mapviewscreen() {
         onRequestClose={() => setIsFilterModalVisible(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View
-            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
+            style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
             className="rounded-t-3xl bg-white p-5">
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="font-bold text-xl text-darkText">Filter & Sort</Text>

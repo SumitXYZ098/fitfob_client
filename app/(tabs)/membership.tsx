@@ -27,7 +27,7 @@ export default function MembershipScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { togglePausePass } = useOutdoorPassStore();
-  const { data: subscriptionsData, isLoading, refetch, isRefetching } = useClientSubscriptions();
+  const { data: subscriptionsData, isLoading, refetch } = useClientSubscriptions();
   const { data: pendingApprovalsData } = useClientPendingApprovals();
   const hasPendingApproval = Boolean(pendingApprovalsData?.hasPendingApproval);
   const pendingApproval = useMemo(() => {
@@ -204,16 +204,7 @@ export default function MembershipScreen() {
           Your Membership
         </Text>
 
-        <TouchableOpacity
-          onPress={() => refetch()}
-          className="h-10 w-10 items-center justify-center -mr-2"
-          activeOpacity={0.7}>
-          <Ionicons
-            name="refresh"
-            size={19}
-            color={isRefetching ? '#E23744' : '#64748B'}
-          />
-        </TouchableOpacity>
+        <View className="h-10 w-10 -mr-2" />
       </View>
 
       <ScrollView

@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TrialPassItem, parseDateParts, formatPassDate } from './types';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 export const CANCEL_REASONS = [
   'My plans changed',
@@ -52,6 +53,7 @@ export default function TrialCancelModal({
       transparent
       animationType="slide"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}>
       <Pressable
         onPress={onClose}
@@ -68,7 +70,7 @@ export default function TrialCancelModal({
             borderTopRightRadius: 28,
             paddingHorizontal: 20,
             paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom + 16, 28),
+            paddingBottom: getBottomSheetPadding(insets.bottom),
             shadowColor: '#000',
             shadowOffset: { width: 0, height: -4 },
             shadowOpacity: 0.1,

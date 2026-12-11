@@ -16,6 +16,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview';
 import * as Haptics from 'expo-haptics';
 import { CustomCalendarModal } from '@/components/modules/CustomCalendar';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 import { useMyCheckins, CheckinItem } from '@/hook/useClient';
 import { getApiBaseUrl } from '@/store/useEnvStore';
 
@@ -885,7 +886,7 @@ export default function TransactionsScreen() {
           onPress={() => setFilterModalVisible(false)}
           className="flex-1 justify-end bg-black/40">
           <View
-            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
+            style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
             className="rounded-t-3xl bg-white p-6 max-h-[90%]">
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="font-bold text-lg text-darkText">Filter by Date</Text>
@@ -1126,7 +1127,7 @@ export default function TransactionsScreen() {
             className="flex-1"
           />
           <View
-            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
+            style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
             className="rounded-t-[32px] bg-white px-5 pt-3 max-h-[85%]">
             {/* Modal Drag Handle */}
             <View className="mb-3 items-center">

@@ -12,13 +12,16 @@ import {
   ActivityIndicator,
   StatusBar,
   Keyboard,
+  Image,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import * as Location from 'expo-location';
 import CategoryPillItem, { CATEGORIES } from '@/components/CategoryPillItem';
+import HomeGymBackground from '@/components/HomeGymBackground';
 import OpenStreetMapLocationModal, {
   SelectedLocationData,
 } from '@/components/modules/OpenStreetMapLocationModal';
@@ -529,8 +532,10 @@ export default function HomeScreen() {
   }, [refetch, detectLocation]);
 
   return (
-    <SafeAreaView className="flex-1 bg-[#FAF7F8]">
-      <StatusBar barStyle="dark-content" />
+    <View className="flex-1 bg-[#FFF0F3]">
+      <HomeGymBackground />
+      <SafeAreaView className="flex-1 bg-transparent" edges={['top']}>
+        <StatusBar barStyle="dark-content" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -666,18 +671,46 @@ export default function HomeScreen() {
 
         {/* 4. Offer Banner */}
         <View className="my-3 px-4">
-          <View className="relative overflow-hidden rounded-2xl bg-primary p-5 shadow-md">
+          <LinearGradient
+            colors={['#FF3355', '#E23744', '#CC1E31']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              borderRadius: 18,
+              padding: 20,
+              overflow: 'hidden',
+              position: 'relative',
+              shadowColor: '#E23744',
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.16,
+              shadowRadius: 12,
+              elevation: 4,
+            }}>
             {/* Background design accents */}
             <View className="absolute -bottom-6 -right-6 h-32 w-32 rounded-full bg-white/10" />
-            <View className="absolute -top-10 right-12 h-24 w-24 rounded-full bg-white/10" />
+            <View className="absolute -top-10 right-14 h-24 w-24 rounded-full bg-white/10" />
 
-            <Text className="font-bold font-boldHelvetica text-lg leading-tight text-white">
-              Discover Gyms That Match Your Goals
-            </Text>
-            <Text className="mt-2 font-medium text-sm text-white/80">
-              Up to 50% OFF on monthly gym passes
-            </Text>
-          </View>
+            <View className="pr-24">
+              <Text className="font-bold font-boldHelvetica text-lg leading-tight text-white">
+                Discover Gyms That Match Your Goals
+              </Text>
+              <Text className="mt-2 font-medium text-sm text-white/85">
+                Up to 50% OFF on monthly gym passes
+              </Text>
+            </View>
+
+            <Image
+              source={require('@/assets/images/profile_gym_3d.png')}
+              style={{
+                position: 'absolute',
+                right: 10,
+                bottom: 8,
+                width: 92,
+                height: 70,
+              }}
+              resizeMode="contain"
+            />
+          </LinearGradient>
         </View>
 
         {/* 5. Nearby Gym Section Header */}
@@ -880,6 +913,7 @@ export default function HomeScreen() {
         onClose={() => setIsLocationModalVisible(false)}
         onConfirm={handleLocationConfirmed}
       />
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }

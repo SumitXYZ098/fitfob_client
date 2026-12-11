@@ -22,6 +22,7 @@ import { Container } from '@/components/modules/Container';
 import { keepPreviousData } from '@tanstack/react-query';
 import { useClientQrCode } from '@/hook/useClient';
 import { storageAPI } from '@/utility/storage';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 export interface GymMembership {
   customerPrice?: number;
@@ -885,7 +886,7 @@ export default function ScanScreen() {
             className="flex-1 justify-end bg-black/60">
             <Pressable
               onPress={(e) => e.stopPropagation()}
-              style={{ paddingBottom: Math.max(insets.bottom + 16, 32) }}
+              style={{ paddingBottom: getBottomSheetPadding(insets.bottom, 32) }}
               className="rounded-t-[32px] bg-white px-5 pt-3">
               {/* Drag Handle */}
               <View className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-300" />

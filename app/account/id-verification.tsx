@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Image } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -79,9 +79,11 @@ export default function IdVerificationScreen() {
     fetchLatestDetails();
   }, [user?.clientDetail?.clientId, user?.clientDetail?.phoneNumber]);
 
-  // Animation values for check and shield
-  const shieldScale = React.useRef(new Animated.Value(0)).current;
-  const checkScale = React.useRef(new Animated.Value(0)).current;
+  // Animation values for 3D shield flip entrance & subtle float
+  const shieldScale = React.useRef(new Animated.Value(0.35)).current;
+  const shieldFlip = React.useRef(new Animated.Value(0)).current;
+  const shieldOpacity = React.useRef(new Animated.Value(0)).current;
+  const shieldFloat = React.useRef(new Animated.Value(0)).current;
 
   // Radar/Ripple background loop
   const rippleValue = React.useRef(new Animated.Value(0)).current;
@@ -89,25 +91,72 @@ export default function IdVerificationScreen() {
   // Confetti particles
   const [particles] = useState<ConfettiPiece[]>(createParticles);
 
-  React.useEffect(() => {
-    // 1. Pop the Shield
-    Animated.spring(shieldScale, {
-      toValue: 1,
-      tension: 50,
-      friction: 6,
-      useNativeDriver: true,
-    }).start();
+  const playShieldFlip = useCallback(
+    (delayMs = 0) => {
+      shieldFlip.stopAnimation();
+      shieldScale.stopAnimation();
+      shieldOpacity.stopAnimation();
 
-    // 2. Pop the Checkmark after shield pop
-    Animated.sequence([
-      Animated.delay(350),
-      Animated.spring(checkScale, {
-        toValue: 1,
-        tension: 60,
-        friction: 5,
-        useNativeDriver: true,
-      }),
-    ]).start();
+      shieldFlip.setValue(0);
+      shieldScale.setValue(0.35);
+      shieldOpacity.setValue(delayMs > 0 ? 0 : 1);
+
+      Animated.sequence([
+        ...(delayMs > 0 ? [Animated.delay(delayMs)] : []),
+        Animated.parallel([
+          Animated.timing(shieldOpacity, {
+            toValue: 1,
+            duration: 180,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: true,
+          }),
+          Animated.timing(shieldFlip, {
+            toValue: 1,
+            duration: 950,
+            easing: Easing.bezier(0.22, 1, 0.36, 1),
+            useNativeDriver: true,
+          }),
+          Animated.sequence([
+            Animated.timing(shieldScale, {
+              toValue: 1.12,
+              duration: 520,
+              easing: Easing.out(Easing.back(1.4)),
+              useNativeDriver: true,
+            }),
+            Animated.spring(shieldScale, {
+              toValue: 1,
+              tension: 65,
+              friction: 6,
+              useNativeDriver: true,
+            }),
+          ]),
+        ]),
+      ]).start();
+    },
+    [shieldFlip, shieldScale, shieldOpacity]
+  );
+
+  React.useEffect(() => {
+    // 1. 3D Flip reveal after initial navigation transition settles
+    playShieldFlip(160);
+
+    // 2. Subtle continuous 3D vertical float loop
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(shieldFloat, {
+          toValue: 1,
+          duration: 1600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(shieldFloat, {
+          toValue: 0,
+          duration: 1600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
 
     // 3. Start radar ripple loop
     Animated.loop(
@@ -170,7 +219,22 @@ export default function IdVerificationScreen() {
     });
 
     Animated.parallel(blastAnimations).start();
-  }, [shieldScale, checkScale, rippleValue, particles]);
+  }, [playShieldFlip, shieldFloat, rippleValue, particles]);
+
+  const flipRotateY = shieldFlip.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  const flipRotateX = shieldFlip.interpolate({
+    inputRange: [0, 0.35, 0.72, 1],
+    outputRange: ['16deg', '-10deg', '5deg', '0deg'],
+  });
+
+  const floatTranslateY = shieldFloat.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -4],
+  });
 
   const rippleScale = rippleValue.interpolate({
     inputRange: [0, 1],
@@ -254,25 +318,25 @@ export default function IdVerificationScreen() {
       <View className="mt-6 flex-1 px-1">
         {/* Shield Icon Wrapper */}
         <View className="mb-6 items-center">
-          {/* Animated Glowing Radar Ripple & Pop Icon */}
+          {/* Animated Glowing Radar Ripple & 3D Flipping Verified Shield */}
           <View
             style={
               {
-                width: 100,
-                height: 100,
+                width: 124,
+                height: 124,
                 alignItems: 'center',
                 justifyContent: 'center',
                 position: 'relative',
               } as any
             }
-            className="mb-4">
+            className="mb-3">
             {/* Pulsing Ripple Circle */}
             <Animated.View
               style={{
                 position: 'absolute',
-                width: 72,
-                height: 72,
-                borderRadius: 36,
+                width: 82,
+                height: 82,
+                borderRadius: 41,
                 backgroundColor: '#FFE4E6',
                 transform: [{ scale: rippleScale }],
                 opacity: rippleOpacity,
@@ -280,36 +344,41 @@ export default function IdVerificationScreen() {
               }}
             />
 
-            {/* Shield Body popping up */}
-            <Animated.View
-              style={{
-                position: 'absolute',
-                width: 80,
-                height: 80,
-                borderRadius: 40,
-                backgroundColor: '#FFEAEF',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transform: [{ scale: shieldScale }],
-                zIndex: 2,
-              }}>
-              {/* Checkmark popping up inside shield */}
-              <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-                <Ionicons name="shield-checkmark" size={44} color="#F6163C" />
+            {/* 3D Verified Shield with Flip Entrance */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => playShieldFlip(0)}
+              style={{ zIndex: 2 }}>
+              <Animated.View
+                renderToHardwareTextureAndroid={true}
+                style={{
+                  width: 108,
+                  height: 108,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backfaceVisibility: 'visible',
+                  opacity: shieldOpacity,
+                  transform: [
+                    { perspective: 1000 },
+                    { translateY: floatTranslateY },
+                    { scale: shieldScale },
+                    { rotateX: flipRotateX },
+                    { rotateY: flipRotateY },
+                  ],
+                }}>
+                <Image
+                  source={require('@/assets/images/id_verified_shield_3d.png')}
+                  style={{ width: 108, height: 108 }}
+                  resizeMode="contain"
+                />
               </Animated.View>
-            </Animated.View>
+            </TouchableOpacity>
           </View>
 
           {/* Title & Badge */}
           <Text className="text-center font-sans text-[20px] font-extrabold text-[#1C1C1C]">
             Your Account is Verified!
           </Text>
-
-          <View className="mt-2.5 rounded-full border border-[#A3E635]/20 bg-[#E8F8F5] px-4 py-1.5">
-            <Text className="font-bold font-sans text-[11px] uppercase tracking-wider text-[#10B981]">
-              Approved & Active
-            </Text>
-          </View>
 
           {/* Informative message */}
           <Text className="mt-3.5 max-w-[85%] text-center font-sans text-[12px] font-normal leading-[18px] text-slate-400">

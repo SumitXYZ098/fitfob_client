@@ -26,6 +26,7 @@ import {
 import { Button } from '@/components/modules/Button';
 import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 const getMaxPhoneLength = (code: string): number => {
   const lengths: Record<string, number> = {
@@ -741,7 +742,7 @@ const BasicDetails = forwardRef<BasicDetailsRef, BasicDetailsProps>(
               style={{ flex: 1 }}
             />
             <View
-              style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
+              style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
               className="rounded-t-[32px] bg-white p-6 shadow-2xl">
                 {/* Drag Handle Indicator */}
                 <View className="mb-4 items-center">

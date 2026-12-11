@@ -12,6 +12,7 @@ import {
   Platform,
   Animated,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -172,6 +173,7 @@ const formatCheckinNote = (info?: string | null, checkintime?: string | null) =>
 export default function MyFreeTrialsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const { user } = useAuthStore();
   const {
     data: gymTrialsApiData,
@@ -184,6 +186,9 @@ export default function MyFreeTrialsScreen() {
   const { mutateAsync: rescheduleTrialMutation, isPending: isRescheduling } = useRescheduleGymTrial();
 
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
+  const [tabContainerWidth, setTabContainerWidth] = useState(0);
+  const pagerRef = useRef<any>(null);
+  const scrollX = useRef(new Animated.Value(0)).current;
   const [storedTrials, setStoredTrials] = useState<any[]>([]);
   const [cachedQrCode, setCachedQrCode] = useState<string | null>(null);
   const [selectedQrPass, setSelectedQrPass] = useState<TrialPassItem | null>(null);
@@ -665,36 +670,203 @@ export default function MyFreeTrialsScreen() {
     }
   };
 
+  const pageWidth = Math.max(windowWidth, 1);
+  const pillWidth = Math.max(0, (tabContainerWidth - 8) / 2);
+
+  const pillTranslateX = useMemo(
+    () =>
+      scrollX.interpolate({
+        inputRange: [0, pageWidth],
+        outputRange: [0, pillWidth],
+        extrapolate: 'clamp',
+      }),
+    [scrollX, pageWidth, pillWidth]
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: 'upcoming' | 'past') => {
+      setSelectedTab(tab);
+      const targetX = tab === 'upcoming' ? 0 : pageWidth;
+      pagerRef.current?.scrollTo({ x: targetX, animated: true });
+    },
+    [pageWidth]
+  );
+
+  const syncTabFromOffset = useCallback(
+    (offsetX: number) => {
+      const nextIndex = Math.round(offsetX / pageWidth);
+      setSelectedTab(nextIndex >= 1 ? 'past' : 'upcoming');
+    },
+    [pageWidth]
+  );
+
+  const handlePagerMomentumEnd = useCallback(
+    (event: any) => {
+      syncTabFromOffset(event?.nativeEvent?.contentOffset?.x ?? 0);
+    },
+    [syncTabFromOffset]
+  );
+
+  const handlePagerScrollEndDrag = useCallback(
+    (event: any) => {
+      const vx = event?.nativeEvent?.velocity?.x ?? 0;
+      if (Math.abs(vx) < 0.05) {
+        syncTabFromOffset(event?.nativeEvent?.contentOffset?.x ?? 0);
+      }
+    },
+    [syncTabFromOffset]
+  );
+
+  const renderPastPassCard = (pass: TrialPassItem) => (
+    <View
+      key={pass.id}
+      className="mb-3 rounded-[20px] border border-slate-100 bg-white p-4 shadow-xs">
+      <View className="flex-row items-start">
+        {/* Grey Date Square */}
+        <View
+          style={{
+            width: 54,
+            height: 54,
+            borderRadius: 12,
+            backgroundColor: '#F1F5F9',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 4,
+          }}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '800',
+              color: '#94A3B8',
+              letterSpacing: 0.5,
+              textTransform: 'uppercase',
+              lineHeight: 14,
+              textAlign: 'center',
+            }}>
+            {pass.month}
+          </Text>
+          <Text
+            style={{
+              fontSize: 22,
+              fontWeight: '800',
+              color: '#334155',
+              lineHeight: 24,
+              marginTop: 2,
+              textAlign: 'center',
+            }}>
+            {pass.day}
+          </Text>
+        </View>
+
+        {/* Right Content Column */}
+        <View className="ml-3.5 flex-1 justify-center">
+          {/* Title + Status Badge Row */}
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[16px] font-bold text-slate-900 flex-1 mr-2" numberOfLines={1}>
+              {pass.gymName}
+            </Text>
+
+            {pass.statusBadge === 'checked_in' ? (
+              <View className="rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5">
+                <Text className="text-xs font-bold text-emerald-700">Checked in</Text>
+              </View>
+            ) : pass.statusBadge === 'expired' ? (
+              <View className="rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5">
+                <Text className="text-xs font-bold text-amber-700">Expired</Text>
+              </View>
+            ) : (
+              <View className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5">
+                <Text className="text-xs font-bold text-slate-600">Cancelled</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Address */}
+          <Text className="mt-1 text-xs font-medium text-slate-400" numberOfLines={1}>
+            {pass.gymAddress}
+          </Text>
+
+          {/* Status Note */}
+          <Text className="mt-1 text-xs font-medium text-slate-500">
+            {pass.statusNote}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+
+  const renderFindMoreGymsButton = () => (
+    <TouchableOpacity
+      onPress={() => router.push('/(tabs)')}
+      activeOpacity={0.85}
+      style={{
+        height: 50,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#FECDD3',
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 12,
+        marginBottom: 20,
+      }}>
+      <Text style={{ color: '#F6163C', fontSize: 14, fontWeight: '700' }}>
+        Find more gyms with free trials
+      </Text>
+    </TouchableOpacity>
+  );
+
   const USER_ID = qrData?.data?.clientId || user?.clientDetail?.clientId || user?.id || 'CLIENT';
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F8FAFC', paddingTop: insets.top }}>
       {/* ─── 1. Top Header ────────────────────────────────────────────── */}
-      <View className="px-5 pt-2 pb-3">
+      <View className="flex-row items-center justify-between px-5 pt-2 pb-3">
         <TouchableOpacity
           onPress={() => router.back()}
           activeOpacity={0.7}
-          className="h-10 w-10 items-center justify-center -ml-2.5 rounded-full">
-          <Ionicons name="chevron-back" size={24} color="#0F172A" />
+          className="h-10 w-10 items-center justify-center -ml-2 rounded-full">
+          <Ionicons name="chevron-back" size={22} color="#0F172A" />
         </TouchableOpacity>
 
-        <Text className="mt-1 text-[26px] font-black text-slate-900 tracking-tight">
-          My free trials
+        <Text className="font-bold text-[18px] text-slate-900 tracking-tight">
+          My Free Trials
         </Text>
-        <Text className="mt-0.5 text-xs text-slate-500 font-medium">
-          Your trial passes across all clubs
-        </Text>
+
+        <View className="h-10 w-10 -mr-2" />
       </View>
 
-      {/* ─── 2. Segmented Tabs ────────────────────────────────────────── */}
+      {/* ─── 2. Segmented Tabs with Smooth Sliding Indicator ──────────── */}
       <View className="px-5 pb-1">
-        <View className="flex-row rounded-2xl bg-slate-200/60 p-1">
+        <View
+          onLayout={(e) => setTabContainerWidth(e.nativeEvent.layout.width)}
+          className="relative flex-row rounded-2xl bg-slate-200/60 p-1">
+          {pillWidth > 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 4,
+                bottom: 4,
+                left: 4,
+                width: pillWidth,
+                borderRadius: 12,
+                backgroundColor: '#FFFFFF',
+                shadowColor: '#0F172A',
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.06,
+                shadowRadius: 3,
+                elevation: 1,
+                transform: [{ translateX: pillTranslateX }],
+              }}
+            />
+          )}
+
           {/* Upcoming Tab */}
           <TouchableOpacity
-            onPress={() => setSelectedTab('upcoming')}
+            onPress={() => handleSelectTab('upcoming')}
             activeOpacity={0.85}
-            className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${selectedTab === 'upcoming' ? 'bg-white shadow-xs' : ''
-              }`}>
+            className="z-10 flex-1 flex-row items-center justify-center py-2.5 rounded-xl">
             <Text
               className={`text-sm ${selectedTab === 'upcoming' ? 'font-bold text-slate-900' : 'font-semibold text-slate-500'
                 }`}>
@@ -709,10 +881,9 @@ export default function MyFreeTrialsScreen() {
 
           {/* Past Tab */}
           <TouchableOpacity
-            onPress={() => setSelectedTab('past')}
+            onPress={() => handleSelectTab('past')}
             activeOpacity={0.85}
-            className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${selectedTab === 'past' ? 'bg-white shadow-xs' : ''
-              }`}>
+            className="z-10 flex-1 flex-row items-center justify-center py-2.5 rounded-xl">
             <Text
               className={`text-sm ${selectedTab === 'past' ? 'font-bold text-slate-900' : 'font-semibold text-slate-500'
                 }`}>
@@ -727,334 +898,66 @@ export default function MyFreeTrialsScreen() {
         </View>
       </View>
 
-      {/* ─── 3. Passes List ───────────────────────────────────────────── */}
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingTop: 16,
-          paddingBottom: insets.bottom + 28,
-        }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={Boolean(isTrialsLoading || isTrialsRefetching)}
-            onRefresh={() => {
-              refetchTrials();
-            }}
-            tintColor="#F6163C"
-            colors={['#F6163C']}
-          />
-        }>
-        {selectedTab === 'upcoming' ? (
-          <>
-            {/* ── TODAY / UPCOMING SECTION ── */}
-            <View>
-              <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 px-0.5">
-                {upcomingPasses.some((p) => p.isToday) ? 'TODAY' : 'UPCOMING'}
-              </Text>
-
-              {upcomingPasses.length > 0 ? (
-                upcomingPasses.map((pass) => (
-                  <View
-                    key={pass.id}
-                    className="mb-4 overflow-hidden rounded-[20px] border border-slate-100 bg-white p-4 shadow-xs">
-                    {/* Top Card Row */}
-                    <View className="flex-row items-start">
-                      {/* Red Date Square with Gradient */}
-                      <LinearGradient
-                        colors={['#F6163C', '#FF4578']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={{
-                          width: 54,
-                          height: 54,
-                          borderRadius: 12,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          paddingVertical: 4,
-                        }}>
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '800',
-                            color: '#FFFFFF',
-                            letterSpacing: 0.5,
-                            textTransform: 'uppercase',
-                            lineHeight: 14,
-                            textAlign: 'center',
-                          }}>
-                          {pass.month}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 22,
-                            fontWeight: '900',
-                            color: '#FFFFFF',
-                            lineHeight: 24,
-                            marginTop: 2,
-                            textAlign: 'center',
-                          }}>
-                          {pass.day}
-                        </Text>
-                      </LinearGradient>
-
-                      {/* Right Content Column */}
-                      <View className="ml-3.5 flex-1 justify-center">
-                        {/* Title + Status Badge Row */}
-                        <View className="flex-row items-center justify-between">
-                          <Text className="text-[16px] font-bold text-slate-900 flex-1 mr-2" numberOfLines={1}>
-                            {pass.gymName}
-                          </Text>
-                          <View
-                            className={`rounded-full px-2.5 py-0.5 border ${pass.statusBadgeLabel === 'Rescheduled'
-                                ? 'bg-purple-50 border-purple-200/80'
-                                : 'bg-blue-50 border-blue-200/80'
-                              }`}>
-                            <Text
-                              className={`text-xs font-bold ${pass.statusBadgeLabel === 'Rescheduled'
-                                  ? 'text-purple-700'
-                                  : 'text-blue-600'
-                                }`}>
-                              {pass.statusBadgeLabel}
-                            </Text>
-                          </View>
-                        </View>
-
-                        {/* Address & Distance */}
-                        <Text className="mt-1 text-xs font-medium text-slate-400" numberOfLines={1}>
-                          {pass.gymAddress}
-                          {pass.distance ? ` · ${pass.distance}` : ''}
-                        </Text>
-
-                        {/* Validity Note */}
-                        <Text className="mt-1 text-xs font-bold text-[#F6163C]">
-                          {pass.statusNote}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Bottom Action Buttons */}
-                    <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      {/* Show QR pass button: Only visible when trialDate matches currentDate (isToday); hidden when scheduled for tomorrow/future */}
-                      {pass.isToday ? (
-                        <TouchableOpacity
-                          onPress={() => setSelectedQrPass(pass)}
-                          activeOpacity={0.88}
-                          style={{
-                            flex: 1,
-                            height: 48,
-                            borderRadius: 12,
-                            backgroundColor: '#E23744',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          <Text
-                            style={{
-                              color: '#FFFFFF',
-                              fontSize: 14,
-                              fontWeight: '700',
-                            }}>
-                            Show QR pass
-                          </Text>
-                        </TouchableOpacity>
-                      ) : null}
-
-                      {/* Direction button */}
-                      <TouchableOpacity
-                        onPress={() =>
-                          handleOpenDirections(
-                            pass.gymName,
-                            pass.gymAddress,
-                            pass.latitude,
-                            pass.longitude
-                          )
-                        }
-                        activeOpacity={0.85}
-                        style={{
-                          flex: pass.isToday ? undefined : 1,
-                          height: 48,
-                          paddingHorizontal: 16,
-                          borderRadius: 12,
-                          backgroundColor: '#FEF2F2',
-                          borderWidth: 1,
-                          borderColor: '#FEE2E2',
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 6,
-                        }}>
-                        <Ionicons name="navigate" size={15} color="#E23744" />
-                        <Text style={{ color: '#E23744', fontSize: 13, fontWeight: '700' }}>
-                          Direction
-                        </Text>
-                      </TouchableOpacity>
-
-                      {/* Manage Trial (Three Dots) button */}
-                      <TouchableOpacity
-                        onPress={() => setSelectedManagePass(pass)}
-                        activeOpacity={0.85}
-                        style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 12,
-                          borderWidth: 1,
-                          borderColor: '#E2E8F0',
-                          backgroundColor: '#FFFFFF',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <Ionicons name="ellipsis-vertical" size={20} color="#0F172A" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))
-              ) : (
-                <View
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: 20,
-                    borderWidth: 1,
-                    borderColor: '#F1F5F9',
-                    padding: 24,
-                    alignItems: 'center',
-                    marginBottom: 16,
-                  }}>
-                  <Image
-                    source={require('@/assets/images/empty_free_trials_3d.jpg')}
-                    style={{
-                      width: 136,
-                      height: 136,
-                      backgroundColor: 'transparent',
-                      marginBottom: 4,
-                    }}
-                    resizeMode="contain"
-                  />
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: '#0F172A' }}>
-                    No upcoming free trials
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '500',
-                      color: '#64748B',
-                      textAlign: 'center',
-                      marginTop: 4,
-                      lineHeight: 18,
-                    }}>
-                    You have no active trial booked for today. Find a gym below and start your free trial!
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* ── EARLIER SECTION (Displayed below TODAY matching Figma design) ── */}
-            {pastPasses.length > 0 && (
-              <View className="mt-2">
-                <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 px-0.5">
-                  EARLIER
-                </Text>
-
-                {pastPasses.map((pass) => (
-                  <View
-                    key={pass.id}
-                    className="mb-3 rounded-[20px] border border-slate-100 bg-white p-4 shadow-xs">
-                    <View className="flex-row items-start">
-                      {/* Grey Date Square */}
-                      <View
-                        style={{
-                          width: 54,
-                          height: 54,
-                          borderRadius: 12,
-                          backgroundColor: '#F1F5F9',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          paddingVertical: 4,
-                        }}>
-                        <Text
-                          style={{
-                            fontSize: 11,
-                            fontWeight: '800',
-                            color: '#94A3B8',
-                            letterSpacing: 0.5,
-                            textTransform: 'uppercase',
-                            lineHeight: 14,
-                            textAlign: 'center',
-                          }}>
-                          {pass.month}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 22,
-                            fontWeight: '800',
-                            color: '#334155',
-                            lineHeight: 24,
-                            marginTop: 2,
-                            textAlign: 'center',
-                          }}>
-                          {pass.day}
-                        </Text>
-                      </View>
-
-                      {/* Right Content Column */}
-                      <View className="ml-3.5 flex-1 justify-center">
-                        {/* Title + Status Badge Row */}
-                        <View className="flex-row items-center justify-between">
-                          <Text className="text-[16px] font-bold text-slate-900 flex-1 mr-2" numberOfLines={1}>
-                            {pass.gymName}
-                          </Text>
-
-                          {/* Badge aligned to the right on the top row */}
-                          {pass.statusBadge === 'checked_in' ? (
-                            <View className="rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5">
-                              <Text className="text-xs font-bold text-emerald-700">Checked in</Text>
-                            </View>
-                          ) : pass.statusBadge === 'expired' ? (
-                            <View className="rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5">
-                              <Text className="text-xs font-bold text-amber-700">Expired</Text>
-                            </View>
-                          ) : (
-                            <View className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5">
-                              <Text className="text-xs font-bold text-slate-600">Cancelled</Text>
-                            </View>
-                          )}
-                        </View>
-
-                        {/* Address */}
-                        <Text className="mt-1 text-xs font-medium text-slate-400" numberOfLines={1}>
-                          {pass.gymAddress}
-                        </Text>
-
-                        {/* Status Note */}
-                        <Text className="mt-1 text-xs font-medium text-slate-500">
-                          {pass.statusNote}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </>
-        ) : (
+      {/* ─── 3. Swipeable Horizontal Pager ────────────────────────────── */}
+      <Animated.ScrollView
+        ref={pagerRef}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        decelerationRate="fast"
+        directionalLockEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+          { useNativeDriver: true }
+        )}
+        onMomentumScrollEnd={handlePagerMomentumEnd}
+        onScrollEndDrag={handlePagerScrollEndDrag}
+        className="flex-1">
+        {/* PAGE 1: Upcoming */}
+        <ScrollView
+          style={{ width: pageWidth }}
+          nestedScrollEnabled
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: insets.bottom + 28,
+          }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={Boolean(isTrialsLoading || isTrialsRefetching)}
+              onRefresh={() => {
+                refetchTrials();
+              }}
+              tintColor="#F6163C"
+              colors={['#F6163C']}
+            />
+          }>
+          {/* ── TODAY / UPCOMING SECTION ── */}
           <View>
             <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 px-0.5">
-              PAST PASSES
+              {upcomingPasses.some((p) => p.isToday) ? 'TODAY' : 'UPCOMING'}
             </Text>
 
-            {pastPasses.length > 0 ? (
-              pastPasses.map((pass) => (
+            {upcomingPasses.length > 0 ? (
+              upcomingPasses.map((pass) => (
                 <View
                   key={pass.id}
-                  className="mb-3 rounded-[20px] border border-slate-100 bg-white p-4 shadow-xs">
+                  className="mb-4 overflow-hidden rounded-[20px] border border-slate-100 bg-white p-4 shadow-xs">
+                  {/* Top Card Row */}
                   <View className="flex-row items-start">
-                    {/* Grey Date Square */}
-                    <View
+                    {/* Red Date Square with Gradient */}
+                    <LinearGradient
+                      colors={['#F6163C', '#FF4578']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
                       style={{
                         width: 54,
                         height: 54,
                         borderRadius: 12,
-                        backgroundColor: '#F1F5F9',
                         alignItems: 'center',
                         justifyContent: 'center',
                         paddingVertical: 4,
@@ -1063,7 +966,7 @@ export default function MyFreeTrialsScreen() {
                         style={{
                           fontSize: 11,
                           fontWeight: '800',
-                          color: '#94A3B8',
+                          color: '#FFFFFF',
                           letterSpacing: 0.5,
                           textTransform: 'uppercase',
                           lineHeight: 14,
@@ -1074,15 +977,15 @@ export default function MyFreeTrialsScreen() {
                       <Text
                         style={{
                           fontSize: 22,
-                          fontWeight: '800',
-                          color: '#334155',
+                          fontWeight: '900',
+                          color: '#FFFFFF',
                           lineHeight: 24,
                           marginTop: 2,
                           textAlign: 'center',
                         }}>
                         {pass.day}
                       </Text>
-                    </View>
+                    </LinearGradient>
 
                     {/* Right Content Column */}
                     <View className="ml-3.5 flex-1 justify-center">
@@ -1091,36 +994,188 @@ export default function MyFreeTrialsScreen() {
                         <Text className="text-[16px] font-bold text-slate-900 flex-1 mr-2" numberOfLines={1}>
                           {pass.gymName}
                         </Text>
-
-                        {/* Badge aligned to the right on the top row */}
-                        {pass.statusBadge === 'checked_in' ? (
-                          <View className="rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5">
-                            <Text className="text-xs font-bold text-emerald-700">Checked in</Text>
-                          </View>
-                        ) : pass.statusBadge === 'expired' ? (
-                          <View className="rounded-full bg-amber-50 border border-amber-200/80 px-2.5 py-0.5">
-                            <Text className="text-xs font-bold text-amber-700">Expired</Text>
-                          </View>
-                        ) : (
-                          <View className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5">
-                            <Text className="text-xs font-bold text-slate-600">Cancelled</Text>
-                          </View>
-                        )}
+                        <View
+                          className={`rounded-full px-2.5 py-0.5 border ${pass.statusBadgeLabel === 'Rescheduled'
+                              ? 'bg-purple-50 border-purple-200/80'
+                              : 'bg-blue-50 border-blue-200/80'
+                            }`}>
+                          <Text
+                            className={`text-xs font-bold ${pass.statusBadgeLabel === 'Rescheduled'
+                                ? 'text-purple-700'
+                                : 'text-blue-600'
+                              }`}>
+                            {pass.statusBadgeLabel}
+                          </Text>
+                        </View>
                       </View>
 
-                      {/* Address */}
+                      {/* Address & Distance */}
                       <Text className="mt-1 text-xs font-medium text-slate-400" numberOfLines={1}>
                         {pass.gymAddress}
+                        {pass.distance ? ` · ${pass.distance}` : ''}
                       </Text>
 
-                      {/* Status Note */}
-                      <Text className="mt-1 text-xs font-medium text-slate-500">
+                      {/* Validity Note */}
+                      <Text className="mt-1 text-xs font-bold text-[#F6163C]">
                         {pass.statusNote}
                       </Text>
                     </View>
                   </View>
+
+                  {/* Bottom Action Buttons */}
+                  <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    {/* Show QR pass button: Only visible when trialDate matches currentDate (isToday); hidden when scheduled for tomorrow/future */}
+                    {pass.isToday ? (
+                      <TouchableOpacity
+                        onPress={() => setSelectedQrPass(pass)}
+                        activeOpacity={0.88}
+                        style={{
+                          flex: 1,
+                          height: 48,
+                          borderRadius: 12,
+                          backgroundColor: '#E23744',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <Text
+                          style={{
+                            color: '#FFFFFF',
+                            fontSize: 14,
+                            fontWeight: '700',
+                          }}>
+                          Show QR pass
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {/* Direction button */}
+                    <TouchableOpacity
+                      onPress={() =>
+                        handleOpenDirections(
+                          pass.gymName,
+                          pass.gymAddress,
+                          pass.latitude,
+                          pass.longitude
+                        )
+                      }
+                      activeOpacity={0.85}
+                      style={{
+                        flex: pass.isToday ? undefined : 1,
+                        height: 48,
+                        paddingHorizontal: 16,
+                        borderRadius: 12,
+                        backgroundColor: '#FEF2F2',
+                        borderWidth: 1,
+                        borderColor: '#FEE2E2',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                      }}>
+                      <Ionicons name="navigate" size={15} color="#E23744" />
+                      <Text style={{ color: '#E23744', fontSize: 13, fontWeight: '700' }}>
+                        Direction
+                      </Text>
+                    </TouchableOpacity>
+
+                    {/* Manage Trial (Three Dots) button */}
+                    <TouchableOpacity
+                      onPress={() => setSelectedManagePass(pass)}
+                      activeOpacity={0.85}
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: '#E2E8F0',
+                        backgroundColor: '#FFFFFF',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <Ionicons name="ellipsis-vertical" size={20} color="#0F172A" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ))
+            ) : (
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: '#F1F5F9',
+                  padding: 24,
+                  alignItems: 'center',
+                  marginBottom: 16,
+                }}>
+                <Image
+                  source={require('@/assets/images/empty_free_trials_3d.jpg')}
+                  style={{
+                    width: 136,
+                    height: 136,
+                    backgroundColor: 'transparent',
+                    marginBottom: 4,
+                  }}
+                  resizeMode="contain"
+                />
+                <Text style={{ fontSize: 15, fontWeight: '700', color: '#0F172A' }}>
+                  No upcoming free trials
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '500',
+                    color: '#64748B',
+                    textAlign: 'center',
+                    marginTop: 4,
+                    lineHeight: 18,
+                  }}>
+                  You have no active trial booked for today. Find a gym below and start your free trial!
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* ── EARLIER SECTION ── */}
+          {pastPasses.length > 0 && (
+            <View className="mt-2">
+              <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 px-0.5">
+                EARLIER
+              </Text>
+              {pastPasses.map(renderPastPassCard)}
+            </View>
+          )}
+
+          {renderFindMoreGymsButton()}
+        </ScrollView>
+
+        {/* PAGE 2: Past */}
+        <ScrollView
+          style={{ width: pageWidth }}
+          nestedScrollEnabled
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: insets.bottom + 28,
+          }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={Boolean(isTrialsLoading || isTrialsRefetching)}
+              onRefresh={() => {
+                refetchTrials();
+              }}
+              tintColor="#F6163C"
+              colors={['#F6163C']}
+            />
+          }>
+          <View>
+            <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 px-0.5">
+              PAST PASSES
+            </Text>
+
+            {pastPasses.length > 0 ? (
+              pastPasses.map(renderPastPassCard)
             ) : (
               <View
                 style={{
@@ -1161,28 +1216,10 @@ export default function MyFreeTrialsScreen() {
               </View>
             )}
           </View>
-        )}
 
-        {/* ─── 4. Bottom Button: Find more gyms with free trials ──── */}
-        <TouchableOpacity
-          onPress={() => router.push('/(tabs)')}
-          activeOpacity={0.85}
-          style={{
-            height: 50,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: '#FECDD3',
-            backgroundColor: '#FFFFFF',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginTop: 12,
-            marginBottom: 20,
-          }}>
-          <Text style={{ color: '#F6163C', fontSize: 14, fontWeight: '700' }}>
-            Find more gyms with free trials
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
+          {renderFindMoreGymsButton()}
+        </ScrollView>
+      </Animated.ScrollView>
 
       {/* ─── 5. Customer / Trial QR Screen (Separate Component) ─────── */}
       <TrialQrModal

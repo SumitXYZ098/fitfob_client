@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 // -------------------------------------------------------------
 // Constants & Helper Functions
@@ -545,7 +546,7 @@ export const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
       <View style={styles.modalBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} />
 
-        <View style={[styles.modalSheet, { paddingBottom: Math.max(insets.bottom + 16, 28) }]}>
+        <View style={[styles.modalSheet, { paddingBottom: getBottomSheetPadding(insets.bottom) }]}>
           {/* Top Sheet Handle */}
           <View style={styles.modalHandle} />
 

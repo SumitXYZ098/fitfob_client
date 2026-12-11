@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Modal, Pressable, ActivityIndicator } fro
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TrialPassItem, getNextDayInfo } from './types';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 
 export interface TrialRescheduleModalProps {
   visible: boolean;
@@ -34,6 +35,7 @@ export default function TrialRescheduleModal({
       transparent
       animationType="slide"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}>
       <Pressable
         onPress={onClose}
@@ -50,7 +52,7 @@ export default function TrialRescheduleModal({
             borderTopRightRadius: 28,
             paddingHorizontal: 20,
             paddingTop: 12,
-            paddingBottom: Math.max(insets.bottom + 16, 28),
+            paddingBottom: getBottomSheetPadding(insets.bottom),
             shadowColor: '#000',
             shadowOffset: { width: 0, height: -4 },
             shadowOpacity: 0.1,

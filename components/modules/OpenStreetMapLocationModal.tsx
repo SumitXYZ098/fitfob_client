@@ -22,6 +22,7 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import LocationMapPicker, {
@@ -148,7 +149,7 @@ export default function OpenStreetMapLocationModal({
   // Safe area insets: modern iOS devices (Dynamic Island / notch) require >= 52pt
   const topInset = Math.max(insets.top, Platform.OS === 'ios' ? 52 : 16);
   // Modern iOS devices (Home Indicator) require >= 34pt + comfortable button spacing
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 34 : 16) + (Platform.OS === 'ios' ? 14 : 16);
+  const bottomInset = getBottomSheetPadding(insets.bottom, 32);
 
   const [currentRegion, setCurrentRegion] = useState<Region>({
     latitude: initialCoords?.latitude || 30.8321,

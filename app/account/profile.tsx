@@ -265,9 +265,9 @@ export default function ProfileScreen() {
             </View>
 
             {/* Name & Email / Phone */}
-            <View className="ml-3 flex-1 justify-center">
+            <View className="ml-3 flex-1 justify-center pr-2">
               <View className="flex-row items-center">
-                <Text className="font-bold text-xl text-white">
+                <Text numberOfLines={1} className="shrink font-bold text-xl text-white">
                   {formatPersonName(
                     user?.clientDetail?.name ||
                     user?.name ||
@@ -279,11 +279,20 @@ export default function ProfileScreen() {
                       : 'Member')
                   )}
                 </Text>
-                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" className="ml-1.5" />
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" className="ml-1.5 shrink-0" />
               </View>
-              <Text className="font-regular mt-0.5 text-xs text-white/80">
+              <Text numberOfLines={1} className="font-regular mt-0.5 text-xs text-white/80">
                 {displayContact}
               </Text>
+            </View>
+
+            {/* Decorative 3D Gym Kettlebell & Dumbbell */}
+            <View className="shrink-0 items-center justify-center">
+              <Image
+                source={require('../../assets/images/profile_gym_3d.png')}
+                style={{ width: 96, height: 72, marginVertical: -4, marginRight: -6 }}
+                resizeMode="contain"
+              />
             </View>
           </View>
 

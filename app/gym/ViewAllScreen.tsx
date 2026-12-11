@@ -19,6 +19,7 @@ import * as Location from 'expo-location';
 import CategoryPillItem, { CATEGORIES } from '@/components/CategoryPillItem';
 import { useNearbyGyms, useGetFavorites, extractFavoriteIds } from '@/hook/useClient';
 import { getApiBaseUrl } from '@/store/useEnvStore';
+import { getBottomSheetPadding } from '@/utility/safeArea';
 import GymCard, {
   formatPlanNameAndDuration,
   formatGymTitle,
@@ -650,7 +651,7 @@ export default function ViewAllScreen() {
         onPress={() => router.push('/gym/Mapviewscreen' as any)}
         className="absolute self-center z-30 flex-row items-center rounded-full bg-[#E23744] px-6 py-3"
         style={{
-          bottom: Math.max(insets.bottom + 16, 24),
+          bottom: getBottomSheetPadding(insets.bottom),
           shadowColor: '#E23744',
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.35,
@@ -683,7 +684,7 @@ export default function ViewAllScreen() {
         onRequestClose={() => setIsFilterModalVisible(false)}>
         <View className="flex-1 justify-end" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
           <View
-            style={{ paddingBottom: Math.max(insets.bottom + 16, 28) }}
+            style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
             className="rounded-t-3xl bg-white p-5">
             <View className="mb-4 flex-row items-center justify-between">
               <Text className="font-bold text-xl text-darkText">Filter & Sort</Text>
