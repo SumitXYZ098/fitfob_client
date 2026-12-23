@@ -416,10 +416,10 @@ export interface MyCheckinsResponse {
 // Get user visits / check-ins history: GET /api/client/my-checkins
 export const getMyCheckins = async (): Promise<MyCheckinsResponse> => {
   const url = ENDPOINTS.MY_CHECKINS;
-  // console.log('📡 Fetching my checkins from:', url);
+  console.log('📡 [clientApi] Fetching my checkins from:', url);
   try {
     const response = await apiInstance.get(url);
-    // console.log('✅ Checkins fetched successfully:', response.data);
+    console.log('✅ [clientApi] Checkins fetched:', Array.isArray(response.data?.data) ? response.data.data.length : Array.isArray(response.data) ? response.data.length : response.data);
     return response.data;
   } catch (error: any) {
     // If /api/client/my-checkins returns 404, fallback to /client/my-checkins
@@ -583,7 +583,9 @@ export interface ClientSubscriptionsResponse {
 // Get client's purchased memberships / subscriptions: GET /api/client-details/me/subscriptions
 export const getClientSubscriptions = async (): Promise<ClientSubscriptionsResponse> => {
   try {
+    console.log('📡 [clientApi] Fetching client subscriptions from:', ENDPOINTS.CLIENT_SUBSCRIPTIONS);
     const response = await apiInstance.get(ENDPOINTS.CLIENT_SUBSCRIPTIONS);
+    console.log('✅ [clientApi] Client subscriptions response:', JSON.stringify(response.data, null, 2));
     return response.data;
   } catch (error: any) {
     console.error(
@@ -900,6 +902,160 @@ export const getClientPendingApprovals = async (): Promise<ClientPendingApproval
     const response = await apiInstance.get(ENDPOINTS.CLIENT_PENDING_APPROVALS);
     return response.data;
   } catch (error: any) {
+    throw error;
+  }
+};
+
+// ─── Client Payout & Invoice Links API ─────────────────────────────────────
+export interface ClientPayoutInvoice {
+  id: string;
+  type: 'gym_invoice' | 'fitfob_receipt' | string;
+  number: string;
+  status: 'ready' | 'pending' | 'processing' | 'failed' | string;
+  downloadUrl: string;
+}
+
+export interface ClientMembershipPayoutResponse {
+  membershipId: string;
+  paymentStatus: 'paid' | 'pending' | 'failed' | 'refunded' | string;
+  membershipStatus: 'active' | 'expired' | 'paused' | 'cancelled' | string;
+  paidAt?: string | null;
+  invoices: ClientPayoutInvoice[];
+  notFound?: boolean;
+  [key: string]: any;
+}
+
+export const resolvePayoutInvoiceUrl = (downloadUrl: string, invoiceId?: string): string => {
+  const trimmed = (downloadUrl || '').trim();
+  if (!trimmed && invoiceId) {
+    return ENDPOINTS.CLIENT_PAYOUT_INVOICE_DOWNLOAD(invoiceId);
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  return `${base}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
+
+// Get client purchase & invoice links for a membership:
+// GET /api/client/payout/memberships/{{membershipId}}
+export const getClientMembershipPayout = async (
+  membershipId: string
+): Promise<ClientMembershipPayoutResponse> => {
+  if (!membershipId) {
+    throw new Error('Membership ID is required');
+  }
+  try {
+    const url = ENDPOINTS.CLIENT_PAYOUT_MEMBERSHIP(membershipId);
+    console.log('📡 Fetching client payout membership from:', url);
+    const response = await apiInstance.get(url);
+    console.log('✅ Client payout membership response:', JSON.stringify(response.data, null, 2));
+    const raw = response.data?.data || response.data;
+    return {
+      membershipId: raw?.membershipId || membershipId,
+      paymentStatus: raw?.paymentStatus || 'pending',
+      membershipStatus: raw?.membershipStatus || 'active',
+      paidAt: raw?.paidAt || null,
+      invoices: Array.isArray(raw?.invoices) ? raw.invoices : [],
+      ...raw,
+    };
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      console.warn(
+        `⚠️ Payout record/route returned 404 for ${membershipId} at ${ENDPOINTS.CLIENT_PAYOUT_MEMBERSHIP(membershipId)}:`,
+        error?.response?.data
+      );
+      return {
+        membershipId,
+        paymentStatus: 'unavailable',
+        membershipStatus: 'unknown',
+        paidAt: null,
+        invoices: [],
+        notFound: true,
+      };
+    }
+    console.error(
+      `❌ Error fetching client payout for membership ${membershipId}:`,
+      error?.response?.data || error.message
+    );
+    throw error;
+  }
+};
+
+export interface ClientInvoiceDownloadResult {
+  resolvedUrl: string;
+  contentType: string;
+  bytes: Uint8Array;
+  redirectUrl?: string;
+  textContent?: string;
+}
+
+// Fetch an authenticated invoice binary/HTML document:
+// GET {{baseUrl}}/api/client/payout/invoices/{{invoiceId}}/download
+export const fetchClientInvoiceDocument = async (
+  downloadUrl: string,
+  invoiceId?: string
+): Promise<ClientInvoiceDownloadResult> => {
+  const resolvedUrl = resolvePayoutInvoiceUrl(downloadUrl, invoiceId);
+  console.log('📡 [clientApi] Downloading invoice document from:', resolvedUrl, 'invoiceId:', invoiceId);
+  try {
+    const response = await apiInstance.get(resolvedUrl, {
+      responseType: 'arraybuffer',
+      headers: {
+        Accept: 'application/pdf, text/html, application/json, */*',
+      },
+    });
+
+    const rawContentType =
+      response.headers?.['content-type'] ?? response.headers?.['Content-Type'] ?? '';
+    const contentTypeHeader = String(rawContentType).toLowerCase();
+    const bytes = new Uint8Array(response.data || []);
+    console.log('✅ [clientApi] Invoice downloaded:', { resolvedUrl, contentTypeHeader, byteLength: bytes.length });
+
+    const decodeUtf8 = (arr: Uint8Array) => {
+      if (typeof TextDecoder !== 'undefined') {
+        return new TextDecoder('utf-8').decode(arr);
+      }
+      let out = '';
+      for (let i = 0; i < arr.length; i++) {
+        out += String.fromCharCode(arr[i]);
+      }
+      return out;
+    };
+
+    if (contentTypeHeader.includes('application/json')) {
+      const jsonStr = decodeUtf8(bytes);
+      try {
+        const parsed = JSON.parse(jsonStr);
+        const directUrl = parsed?.downloadUrl || parsed?.url || parsed?.data?.url;
+        return {
+          resolvedUrl,
+          contentType: contentTypeHeader,
+          bytes,
+          redirectUrl: directUrl ? resolvePayoutInvoiceUrl(directUrl) : undefined,
+          textContent: jsonStr,
+        };
+      } catch {
+        return { resolvedUrl, contentType: contentTypeHeader, bytes, textContent: jsonStr };
+      }
+    }
+
+    if (contentTypeHeader.includes('text/html') || contentTypeHeader.includes('text/plain')) {
+      return {
+        resolvedUrl,
+        contentType: contentTypeHeader,
+        bytes,
+        textContent: decodeUtf8(bytes),
+      };
+    }
+
+    return {
+      resolvedUrl,
+      contentType: contentTypeHeader || 'application/pdf',
+      bytes,
+    };
+  } catch (error: any) {
+    console.error('❌ Error downloading client invoice:', error?.response?.data || error.message);
     throw error;
   }
 };

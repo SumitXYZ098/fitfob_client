@@ -59,4 +59,10 @@ export const ENDPOINTS = {
   get PAY_AT_GYM() { return `${getBaseUrl()}/api/client/pay-at-gym`; },
   CANCEL_PAY_AT_GYM: (docId: string | number) => `${getBaseUrl()}/api/client/pay-at-gym/${docId}/cancel`,
   get CLIENT_PENDING_APPROVALS() { return `${getBaseUrl()}/api/client/pending-approvals`; },
+
+  // Client Payout & Invoices
+  CLIENT_PAYOUT_MEMBERSHIP: (membershipId: string) =>
+    `${getBaseUrl()}/api/client/payout/memberships/${encodeURIComponent(membershipId)}`,
+  CLIENT_PAYOUT_INVOICE_DOWNLOAD: (invoiceId: string) =>
+    `${getBaseUrl()}/api/client/payout/invoices/${encodeURIComponent(invoiceId)}/download`,
 };

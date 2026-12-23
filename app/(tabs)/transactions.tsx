@@ -9,7 +9,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Image as ExpoImage } from 'expo-image';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +17,18 @@ import { WebView } from 'react-native-webview';
 import * as Haptics from 'expo-haptics';
 import { CustomCalendarModal } from '@/components/modules/CustomCalendar';
 import { getBottomSheetPadding } from '@/utility/safeArea';
-import { useMyCheckins, CheckinItem } from '@/hook/useClient';
+import {
+  useMyCheckins,
+  useClientSubscriptions,
+  useClientPayoutMemberships,
+  CheckinItem,
+  ClientSubscriptionItem,
+  ClientPayoutInvoice,
+} from '@/hook/useClient';
+import {
+  ClientPayoutCard,
+  InvoiceViewerModal,
+} from '@/components/modules/ClientPayoutSection';
 import { getApiBaseUrl } from '@/store/useEnvStore';
 
 // Light synthesized refresh pop sound HTML
@@ -249,6 +260,9 @@ export default function TransactionsScreen() {
   type PassTypeFilter = 'all' | 'local' | 'outdoor';
   const [selectedType, setSelectedType] = useState<PassTypeFilter>('all');
 
+  type PaymentStatusFilter = 'all' | 'active' | 'expired';
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatusFilter>('all');
+
   // Date Filter: 'month' (Month-wise) or 'range' (Custom Date Range)
   const [dateFilterTab, setDateFilterTab] = useState<'month' | 'range'>('month');
   const [selectedMonth, setSelectedMonth] = useState<string>('All');
@@ -258,6 +272,7 @@ export default function TransactionsScreen() {
 
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [selectedVisit, setSelectedVisit] = useState<CheckinItem | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<ClientPayoutInvoice | null>(null);
 
   const openDatePicker = useCallback((type: 'start' | 'end') => {
     setActiveDatePicker(type);
@@ -307,21 +322,191 @@ export default function TransactionsScreen() {
     return [];
   }, [checkinsData]);
 
-  // Ensure notification navigation forces Visits tab, refreshes data, and opens matching visit if present
+  // Live Client Subscriptions + Payout & Invoice Links Queries
+  const {
+    data: subscriptionsData,
+    isLoading: isSubscriptionsLoading,
+    refetch: refetchSubscriptions,
+  } = useClientSubscriptions();
+
+  const subscriptions: ClientSubscriptionItem[] = useMemo(() => {
+    if (!subscriptionsData) return [];
+    const dataAny = subscriptionsData as any;
+    if (Array.isArray(dataAny?.data)) return dataAny.data;
+    if (Array.isArray(dataAny?.subscriptions)) return dataAny.subscriptions;
+    if (Array.isArray(dataAny)) return dataAny;
+    return [];
+  }, [subscriptionsData]);
+
+  const getSubMembershipId = useCallback((sub: any): string => {
+    return String(sub?.membershipId || sub?.membership_id || sub?.passId || '').trim();
+  }, []);
+
+  const membershipIds = useMemo(
+    () => subscriptions.map((s) => getSubMembershipId(s)).filter(Boolean),
+    [subscriptions, getSubMembershipId]
+  );
+
+  const payoutQueries = useClientPayoutMemberships(membershipIds);
+
+  const payoutRefetchRef = useRef<() => Promise<any>>(async () => {});
   useEffect(() => {
-    if (params.tab === 'visits' || params.checkinId) {
+    payoutRefetchRef.current = () => Promise.all(payoutQueries.map((q) => q.refetch()));
+  }, [payoutQueries]);
+
+  // Refetch live visits, subscriptions & payout invoice links whenever screen gains focus
+  useFocusEffect(
+    useCallback(() => {
+      console.log('👀 [TransactionsScreen] Screen focused -> refetching checkins, subscriptions & payouts', {
+        activeTab,
+        membershipIdsCount: membershipIds.length,
+        membershipIds,
+      });
+      refetchCheckins();
+      refetchSubscriptions();
+      payoutRefetchRef.current().catch((err) => {
+        console.log('⚠️ [TransactionsScreen] Payout refetch error:', err?.message || err);
+      });
+    }, [activeTab, membershipIds, refetchCheckins, refetchSubscriptions])
+  );
+
+  useEffect(() => {
+    console.log('🧾 [TransactionsScreen] Subscriptions & Payout State:', {
+      activeTab,
+      subscriptionsCount: subscriptions.length,
+      membershipIds,
+      payoutSummary: payoutQueries.map((q, i) => ({
+        membershipId: membershipIds[i],
+        status: q.status,
+        hasData: Boolean(q.data),
+        invoicesCount: q.data?.invoices?.length ?? 0,
+        error: (q.error as any)?.response?.status || (q.error as any)?.message || null,
+      })),
+    });
+  }, [activeTab, subscriptions.length, membershipIds, payoutQueries]);
+
+  const payoutItems = useMemo(() => {
+    const seen = new Set<string>();
+    return subscriptions
+      .filter((sub) => {
+        const memId = getSubMembershipId(sub);
+        if (!memId || seen.has(memId)) return false;
+        seen.add(memId);
+        return true;
+      })
+      .map((sub) => {
+        const memId = getSubMembershipId(sub);
+        const qIdx = membershipIds.indexOf(memId);
+        const q = qIdx >= 0 ? payoutQueries[qIdx] : undefined;
+        return {
+          sub,
+          membershipId: memId,
+          payout: q?.data,
+          isLoading: Boolean(q?.isLoading),
+          isError: Boolean(q?.isError),
+          refetch: q?.refetch,
+        };
+      });
+  }, [subscriptions, membershipIds, payoutQueries, getSubMembershipId]);
+
+  const isDateValueMatching = useCallback(
+    (isoDate?: string | null) => {
+      if (!isoDate) return false;
+      const d = new Date(isoDate);
+      if (isNaN(d.getTime())) return false;
+
+      if (dateFilterTab === 'range' && (startDate || endDate)) {
+        if (startDate) {
+          const s = new Date(startDate);
+          s.setHours(0, 0, 0, 0);
+          if (d.getTime() < s.getTime()) return false;
+        }
+        if (endDate) {
+          const e = new Date(endDate);
+          e.setHours(23, 59, 59, 999);
+          if (d.getTime() > e.getTime()) return false;
+        }
+        return true;
+      }
+
+      if (selectedMonth === 'All') {
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+        sixMonthsAgo.setHours(0, 0, 0, 0);
+        return d.getTime() >= sixMonthsAgo.getTime();
+      }
+      const m = d.toLocaleString('en-US', { month: 'short' });
+      const y = d.getFullYear();
+      return `${m}' ${y}` === selectedMonth;
+    },
+    [dateFilterTab, selectedMonth, startDate, endDate]
+  );
+
+  const dateFilteredPayoutItems = useMemo(() => {
+    return payoutItems.filter(({ sub, payout }) => {
+      const dateCandidate = payout?.paidAt || sub.startDate;
+      if (!dateCandidate) return true;
+      return isDateValueMatching(dateCandidate);
+    });
+  }, [payoutItems, isDateValueMatching]);
+
+  const isPayoutItemExpired = useCallback((sub: ClientSubscriptionItem, payout?: any) => {
+    const rawStatus = (
+      payout?.membershipStatus && payout.membershipStatus !== 'unknown'
+        ? payout.membershipStatus
+        : sub.membershipStatus || ''
+    ).toLowerCase();
+    return rawStatus === 'expired' || rawStatus === 'cancelled';
+  }, []);
+
+  const paymentStatusCounts = useMemo(() => {
+    let active = 0;
+    let expired = 0;
+    dateFilteredPayoutItems.forEach(({ sub, payout }) => {
+      if (isPayoutItemExpired(sub, payout)) expired++;
+      else active++;
+    });
+    return {
+      all: dateFilteredPayoutItems.length,
+      active,
+      expired,
+    };
+  }, [dateFilteredPayoutItems, isPayoutItemExpired]);
+
+  const activePaymentItems = useMemo(
+    () => dateFilteredPayoutItems.filter(({ sub, payout }) => !isPayoutItemExpired(sub, payout)),
+    [dateFilteredPayoutItems, isPayoutItemExpired]
+  );
+
+  const expiredPaymentItems = useMemo(
+    () => dateFilteredPayoutItems.filter(({ sub, payout }) => isPayoutItemExpired(sub, payout)),
+    [dateFilteredPayoutItems, isPayoutItemExpired]
+  );
+
+  const filteredPayoutItems = useMemo(() => {
+    if (paymentStatusFilter === 'active') return activePaymentItems;
+    if (paymentStatusFilter === 'expired') return expiredPaymentItems;
+    return [...activePaymentItems, ...expiredPaymentItems];
+  }, [paymentStatusFilter, activePaymentItems, expiredPaymentItems]);
+
+  // Ensure notification navigation forces requested tab, refreshes data, and opens matching visit if present
+  useEffect(() => {
+    if (params.tab === 'payments') {
+      setActiveTab('payments');
+    } else if (params.tab === 'visits' || params.checkinId) {
       setActiveTab('visits');
     }
     if (params.refreshTs) {
       const triggerKey = `${params.refreshTs}:${params.checkinId || ''}`;
       if (lastHandledNotifRef.current !== triggerKey) {
         refetchCheckins();
+        refetchSubscriptions();
         if (!params.checkinId) {
           lastHandledNotifRef.current = triggerKey;
         }
       }
     }
-  }, [params.tab, params.checkinId, params.refreshTs, refetchCheckins]);
+  }, [params.tab, params.checkinId, params.refreshTs, refetchCheckins, refetchSubscriptions]);
 
   useEffect(() => {
     if (!params.checkinId || checkins.length === 0) return;
@@ -340,62 +525,33 @@ export default function TransactionsScreen() {
     }
   }, [params.checkinId, params.refreshTs, checkins]);
 
-  // Extract available months dynamically
+  // Extract available months dynamically across visits & payments
   const monthOptions = useMemo(() => {
     const set = new Set<string>();
-    checkins.forEach((c) => {
-      if (c.checkinTime) {
-        try {
-          const d = new Date(c.checkinTime);
-          if (!isNaN(d.getTime())) {
-            const m = d.toLocaleString('en-US', { month: 'short' });
-            const y = d.getFullYear();
-            set.add(`${m}' ${y}`);
-          }
-        } catch {}
-      }
-    });
+    const addDate = (raw?: string | null) => {
+      if (!raw) return;
+      try {
+        const d = new Date(raw);
+        if (!isNaN(d.getTime())) {
+          const m = d.toLocaleString('en-US', { month: 'short' });
+          const y = d.getFullYear();
+          set.add(`${m}' ${y}`);
+        }
+      } catch {}
+    };
+    checkins.forEach((c) => addDate(c.checkinTime));
+    payoutItems.forEach(({ sub, payout }) => addDate(payout?.paidAt || sub.startDate));
     const months = Array.from(set);
     if (months.length === 0) {
       return ['All', "Jan' 2026", "Dec' 2025"];
     }
     return ['All', ...months];
-  }, [checkins]);
+  }, [checkins, payoutItems]);
 
   // Check if a visit matches the currently selected date or month
   const isDateMatching = useCallback(
-    (c: CheckinItem) => {
-      if (!c.checkinTime) return false;
-      const checkin = new Date(c.checkinTime);
-      if (isNaN(checkin.getTime())) return false;
-
-      // 1. Custom Date Range Mode
-      if (dateFilterTab === 'range' && (startDate || endDate)) {
-        if (startDate) {
-          const s = new Date(startDate);
-          s.setHours(0, 0, 0, 0);
-          if (checkin.getTime() < s.getTime()) return false;
-        }
-        if (endDate) {
-          const e = new Date(endDate);
-          e.setHours(23, 59, 59, 999);
-          if (checkin.getTime() > e.getTime()) return false;
-        }
-        return true;
-      }
-
-      // 2. Month-wise Mode (filters to previous 6 months when 'All' is selected)
-      if (selectedMonth === 'All') {
-        const sixMonthsAgo = new Date();
-        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-        sixMonthsAgo.setHours(0, 0, 0, 0);
-        return checkin.getTime() >= sixMonthsAgo.getTime();
-      }
-      const m = checkin.toLocaleString('en-US', { month: 'short' });
-      const y = checkin.getFullYear();
-      return `${m}' ${y}` === selectedMonth;
-    },
-    [dateFilterTab, selectedMonth, startDate, endDate]
+    (c: CheckinItem) => isDateValueMatching(c.checkinTime),
+    [isDateValueMatching]
   );
 
   // Checkins filtered by the active date/month criteria
@@ -449,14 +605,16 @@ export default function TransactionsScreen() {
   }, [dateFilterTab, selectedMonth, startDate, endDate]);
 
   const isFilterActive = useMemo(() => {
-    if (selectedType !== 'all') return true;
+    if (activeTab === 'visits' && selectedType !== 'all') return true;
+    if (activeTab === 'payments' && paymentStatusFilter !== 'all') return true;
     if (dateFilterTab === 'range' && (startDate || endDate)) return true;
     if (selectedMonth !== 'All') return true;
     return false;
-  }, [selectedType, dateFilterTab, selectedMonth, startDate, endDate]);
+  }, [activeTab, selectedType, paymentStatusFilter, dateFilterTab, selectedMonth, startDate, endDate]);
 
   const resetAllFilters = useCallback(() => {
     setSelectedType('all');
+    setPaymentStatusFilter('all');
     setSelectedMonth('All');
     setStartDate(null);
     setEndDate(null);
@@ -467,11 +625,15 @@ export default function TransactionsScreen() {
     setRefreshing(true);
     playRefreshFeedback();
     try {
-      await refetchCheckins();
+      await Promise.all([
+        refetchCheckins(),
+        refetchSubscriptions(),
+        ...payoutQueries.map((q) => q.refetch()),
+      ]);
     } finally {
       setRefreshing(false);
     }
-  }, [refetchCheckins, playRefreshFeedback]);
+  }, [refetchCheckins, refetchSubscriptions, payoutQueries, playRefreshFeedback]);
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) {
@@ -510,14 +672,23 @@ export default function TransactionsScreen() {
         {(
           [
             { key: 'visits', label: 'Visits', count: filteredCheckins.length },
-            { key: 'payments', label: 'Payments', count: 0 },
+            { key: 'payments', label: 'Payments', count: filteredPayoutItems.length },
           ] as const
         ).map((tab) => {
           const isSelected = activeTab === tab.key;
           return (
             <TouchableOpacity
               key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
+              onPress={() => {
+                console.log('🔀 [TransactionsScreen] Switched tab to:', tab.key, 'membershipIds:', membershipIds);
+                setActiveTab(tab.key);
+                if (tab.key === 'payments') {
+                  refetchSubscriptions();
+                  payoutRefetchRef.current().catch(() => {});
+                } else {
+                  refetchCheckins();
+                }
+              }}
               activeOpacity={0.8}
               style={
                 isSelected
@@ -651,8 +822,54 @@ export default function TransactionsScreen() {
         </View>
       )}
 
+      {/* 4b. Payment Membership Status Pills (All / Active / Expired) */}
+      {activeTab === 'payments' && (
+        <View className="mb-2.5 flex-row items-center gap-2 px-1">
+          {(
+            [
+              { key: 'all', label: 'All', count: paymentStatusCounts.all },
+              { key: 'active', label: 'Active', count: paymentStatusCounts.active },
+              { key: 'expired', label: 'Expired', count: paymentStatusCounts.expired },
+            ] as const
+          ).map((chip) => {
+            const isSelected = paymentStatusFilter === chip.key;
+            const selectedBg =
+              chip.key === 'expired'
+                ? 'border-slate-700 bg-slate-700'
+                : 'border-[#E23744] bg-[#E23744]';
+            return (
+              <TouchableOpacity
+                key={chip.key}
+                onPress={() => setPaymentStatusFilter(chip.key)}
+                activeOpacity={0.75}
+                className={`flex-row items-center rounded-[10px] px-3.5 py-1.5 border ${
+                  isSelected ? selectedBg : 'border-slate-200 bg-white'
+                }`}>
+                <Text
+                  className={`font-semibold text-xs ${
+                    isSelected ? 'text-white' : 'text-slate-700'
+                  }`}>
+                  {chip.label}
+                </Text>
+                <View
+                  className={`ml-1.5 rounded-[6px] px-1.5 py-0.5 ${
+                    isSelected ? 'bg-white/25' : 'bg-slate-100'
+                  }`}>
+                  <Text
+                    className={`text-[10px] font-bold ${
+                      isSelected ? 'text-white' : 'text-slate-600'
+                    }`}>
+                    {chip.count}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
       {/* Quick Date Range Bar on Screen (10px Border Radius) */}
-      {activeTab === 'visits' && dateFilterTab === 'range' && (
+      {dateFilterTab === 'range' && (
         <View className="mb-2.5 flex-row items-center justify-between rounded-[10px] border border-red-100 bg-[#FFEAEF]/50 p-2">
           <TouchableOpacity
             onPress={() => openDatePicker('start')}
@@ -705,18 +922,107 @@ export default function TransactionsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#E23744']} />
         }>
         {activeTab === 'payments' ? (
-          /* Payment History List (10px Border Radius) */
-          <View className="my-6 items-center justify-center rounded-[10px] border border-slate-100 bg-white p-6">
-            <Image
-              source={require('@/assets/images/empty-payments.png')}
-              style={{ width: 210, height: 210, backgroundColor: 'transparent' }}
-              resizeMode="contain"
-            />
-            <Text className="mt-3 font-bold text-lg text-darkText">No Transactions Found</Text>
-            <Text className="mt-1.5 text-center text-xs text-secondaryText px-4 leading-5">
-              Your pass and membership transactions will appear here once you make a purchase.
-            </Text>
-          </View>
+          isSubscriptionsLoading && !refreshing ? (
+            <View className="w-full">
+              {[1, 2].map((idx) => (
+                <View
+                  key={idx}
+                  className="mb-3.5 rounded-2xl border border-slate-100 bg-white p-4">
+                  <View className="h-4 w-40 rounded bg-slate-200" />
+                  <View className="mt-2 h-3 w-28 rounded bg-slate-100" />
+                  <View className="mt-4 h-14 w-full rounded-xl bg-slate-100" />
+                  <View className="mt-3 h-12 w-full rounded-xl bg-slate-100" />
+                </View>
+              ))}
+            </View>
+          ) : filteredPayoutItems.length === 0 ? (
+            /* Payment History Empty State */
+            <View className="my-6 items-center justify-center rounded-[10px] border border-slate-100 bg-white p-6">
+              <Image
+                source={require('@/assets/images/empty-payments.png')}
+                style={{ width: 210, height: 210, backgroundColor: 'transparent' }}
+                resizeMode="contain"
+              />
+              <Text className="mt-3 font-bold text-lg text-darkText">No Transactions Found</Text>
+              <Text className="mt-1.5 text-center text-xs text-secondaryText px-4 leading-5">
+                {payoutItems.length === 0
+                  ? 'Your pass and membership transactions will appear here once you make a purchase.'
+                  : `No payments found for ${activeDateLabel}.`}
+              </Text>
+              {isFilterActive && (
+                <TouchableOpacity
+                  onPress={resetAllFilters}
+                  activeOpacity={0.8}
+                  className="mt-4 rounded-[10px] bg-[#FFEAEF] px-4 py-2 border border-red-200">
+                  <Text className="font-semibold text-xs text-[#E23744]">Reset All Filters</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : (
+            <View className="w-full">
+              {/* Active Memberships Section */}
+              {paymentStatusFilter !== 'expired' && activePaymentItems.length > 0 && (
+                <View>
+                  {paymentStatusFilter === 'all' && expiredPaymentItems.length > 0 && (
+                    <View className="mb-2.5 flex-row items-center justify-between px-1">
+                      <View className="flex-row items-center gap-1.5">
+                        <View className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          Active Memberships ({activePaymentItems.length})
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  {activePaymentItems.map(({ sub, membershipId: memId, payout, isLoading: payoutLoading, isError, refetch }) => (
+                    <ClientPayoutCard
+                      key={memId}
+                      membershipId={memId}
+                      clubName={sub.clubName}
+                      planName={sub.plan}
+                      membershipStatus={sub.membershipStatus}
+                      endDate={sub.endDate}
+                      payout={payout}
+                      isLoading={payoutLoading}
+                      isError={isError}
+                      onRetry={() => refetch?.()}
+                      onOpenInvoice={setSelectedInvoice}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {/* Expired Memberships Section */}
+              {paymentStatusFilter !== 'active' && expiredPaymentItems.length > 0 && (
+                <View className={paymentStatusFilter === 'all' && activePaymentItems.length > 0 ? 'mt-2' : ''}>
+                  {paymentStatusFilter === 'all' && (
+                    <View className="mb-2.5 flex-row items-center justify-between px-1">
+                      <View className="flex-row items-center gap-1.5">
+                        <Ionicons name="time-outline" size={14} color="#64748B" />
+                        <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          Expired Memberships ({expiredPaymentItems.length})
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  {expiredPaymentItems.map(({ sub, membershipId: memId, payout, isLoading: payoutLoading, isError, refetch }) => (
+                    <ClientPayoutCard
+                      key={memId}
+                      membershipId={memId}
+                      clubName={sub.clubName}
+                      planName={sub.plan}
+                      membershipStatus={sub.membershipStatus}
+                      endDate={sub.endDate}
+                      payout={payout}
+                      isLoading={payoutLoading}
+                      isError={isError}
+                      onRetry={() => refetch?.()}
+                      onOpenInvoice={setSelectedInvoice}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          )
         ) : isCheckinsLoading && !refreshing ? (
           /* Loading Skeletons (10px Border Radius) */
           <View className="w-full">
@@ -1255,6 +1561,13 @@ export default function TransactionsScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Invoice & Receipt Viewer Modal */}
+      <InvoiceViewerModal
+        visible={Boolean(selectedInvoice)}
+        invoice={selectedInvoice}
+        onClose={() => setSelectedInvoice(null)}
+      />
 
       {/* Hidden Zero-Footprint Audio Synthesizer (Plays light refresh pop sound via Web Audio API without native rebuild) */}
       <View

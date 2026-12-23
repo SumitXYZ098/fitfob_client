@@ -394,14 +394,35 @@ export default function MembershipScreen() {
                         <Ionicons name="copy-outline" size={16} color="#64748B" />
                       </TouchableOpacity>
 
-                      {/* Renew Button */}
-                      <TouchableOpacity
-                        onPress={() => router.navigate('/(tabs)')}
-                        activeOpacity={0.85}
-                        className="mt-4 flex-row items-center justify-center gap-2 rounded-2xl bg-[#E23744] py-3 shadow-xs">
-                        <Ionicons name="refresh" size={15} color="#FFFFFF" />
-                        <Text className="font-bold text-xs text-white">Renew Membership</Text>
-                      </TouchableOpacity>
+                      {/* Renew & Payout Actions */}
+                      <View className="mt-4 flex-row gap-2.5">
+                        {sub.membershipId ? (
+                          <TouchableOpacity
+                            onPress={() =>
+                              router.push({
+                                pathname: '/membership/payout' as any,
+                                params: {
+                                  membershipId: sub.membershipId,
+                                  clubName: sub.clubName || 'Club Membership',
+                                  planName: displayPlan,
+                                },
+                              })
+                            }
+                            activeOpacity={0.85}
+                            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white py-3">
+                            <Ionicons name="receipt-outline" size={15} color="#0F172A" />
+                            <Text className="font-bold text-xs text-slate-800">Invoices</Text>
+                          </TouchableOpacity>
+                        ) : null}
+
+                        <TouchableOpacity
+                          onPress={() => router.navigate('/(tabs)')}
+                          activeOpacity={0.85}
+                          className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl bg-[#E23744] py-3 shadow-xs">
+                          <Ionicons name="refresh" size={15} color="#FFFFFF" />
+                          <Text className="font-bold text-xs text-white">Renew Membership</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   );
                 }
@@ -573,15 +594,38 @@ export default function MembershipScreen() {
                       </View>
                     </View>
 
-                    {/* Pause / Resume Button */}
-                    <TouchableOpacity
-                      onPress={() => handleTogglePause(sub)}
-                      activeOpacity={0.8}
-                      className="w-full items-center justify-center rounded-2xl border border-[#E23744] bg-white py-3.5">
-                      <Text className="font-bold text-[15px] text-[#E23744]">
-                        {isPaused ? 'Resume Pass' : 'Pause Membership'}
-                      </Text>
-                    </TouchableOpacity>
+                    {/* Pause / Resume & Payment Invoices Actions */}
+                    <View className="flex-row gap-3">
+                      {sub.membershipId ? (
+                        <TouchableOpacity
+                          onPress={() =>
+                            router.push({
+                              pathname: '/membership/payout' as any,
+                              params: {
+                                membershipId: sub.membershipId,
+                                clubName: sub.clubName || 'Club Membership',
+                                planName: displayPlan,
+                              },
+                            })
+                          }
+                          activeOpacity={0.8}
+                          className="flex-1 flex-row items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 py-3.5">
+                          <Ionicons name="receipt-outline" size={17} color="#0F172A" />
+                          <Text className="font-bold text-[14px] text-slate-800">
+                            Invoices
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+
+                      <TouchableOpacity
+                        onPress={() => handleTogglePause(sub)}
+                        activeOpacity={0.8}
+                        className="flex-1 items-center justify-center rounded-2xl border border-[#E23744] bg-white py-3.5">
+                        <Text className="font-bold text-[14px] text-[#E23744]">
+                          {isPaused ? 'Resume Pass' : 'Pause Membership'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 );
               })}

@@ -211,7 +211,11 @@ export default function ProfileScreen() {
 
   const handleItemPress = (item: MenuItem) => {
     if (item.route) {
-      if (item.route.startsWith('/(tabs)')) {
+      if (item.id === 'transactions') {
+        router.navigate({ pathname: '/(tabs)/transactions', params: { tab: 'payments' } } as any);
+      } else if (item.id === 'visited-clubs') {
+        router.navigate({ pathname: '/(tabs)/transactions', params: { tab: 'visits' } } as any);
+      } else if (item.route.startsWith('/(tabs)')) {
         router.navigate(item.route as any);
       } else {
         router.push(item.route as any);

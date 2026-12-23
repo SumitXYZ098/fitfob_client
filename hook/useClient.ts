@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, UseQueryOptions } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient, UseQueryOptions } from '@tanstack/react-query';
 import {
   clientBasicDetails,
   clientBodyInfo,
@@ -49,6 +49,9 @@ import {
   getClientPendingApprovals,
   PendingApprovalItem,
   ClientPendingApprovalsResponse,
+  getClientMembershipPayout,
+  ClientPayoutInvoice,
+  ClientMembershipPayoutResponse,
 } from '@/api/clientApi';
 import Toast from 'react-native-toast-message';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -425,10 +428,13 @@ export const useOutdoorMembershipPlans = (params?: {
 
 // ─── Visits / Check-ins Hooks ──────────────────────────────────────────────
 export const useMyCheckins = () => {
+  const { user } = useAuthStore();
   return useQuery({
     queryKey: ['client-my-checkins'],
     queryFn: getMyCheckins,
-    staleTime: 1000 * 60, // 1 minute
+    enabled: !!user?.token,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 };
 
@@ -439,6 +445,7 @@ export const useMembershipCheckoutBuy = () => {
     mutationFn: (payload: MembershipCheckoutBuyPayload) => createMembershipCheckoutBuy(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['client-subscriptions'] });
+      queryClient.invalidateQueries({ queryKey: ['client-payout-membership'] });
       queryClient.invalidateQueries({ queryKey: ['gym-detail'] });
       queryClient.invalidateQueries({ queryKey: ['club-detail'] });
     },
@@ -452,7 +459,7 @@ export const useClientSubscriptions = () => {
     queryKey: ['client-subscriptions'],
     queryFn: getClientSubscriptions,
     enabled: !!user?.token,
-    staleTime: 1000 * 30, // 30 seconds
+    staleTime: 0,
     refetchOnMount: 'always',
   });
 };
@@ -517,6 +524,7 @@ export const usePayAtGym = () => {
     mutationFn: (payload: PayAtGymPayload) => payAtGymApi(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['client-subscriptions'] });
+      queryClient.invalidateQueries({ queryKey: ['client-payout-membership'] });
       queryClient.invalidateQueries({ queryKey: ['gym-detail'] });
       queryClient.invalidateQueries({ queryKey: ['club-detail'] });
       queryClient.invalidateQueries({ queryKey: ['client-pending-approvals'] });
@@ -530,6 +538,7 @@ export const useCancelPayAtGym = () => {
     mutationFn: (documentId: string | number) => cancelPayAtGymApi(documentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['client-subscriptions'] });
+      queryClient.invalidateQueries({ queryKey: ['client-payout-membership'] });
       queryClient.invalidateQueries({ queryKey: ['gym-detail'] });
       queryClient.invalidateQueries({ queryKey: ['club-detail'] });
       queryClient.invalidateQueries({ queryKey: ['client-pending-approvals'] });
@@ -550,6 +559,36 @@ export const useClientPendingApprovals = (options?: {
     refetchInterval: options?.refetchInterval,
     refetchOnMount: 'always',
     staleTime: 0,
+  });
+};
+
+// ─── Client Payout & Invoice Links Hooks ────────────────────────────────────
+export const useClientMembershipPayout = (membershipId?: string) => {
+  const { user } = useAuthStore();
+  return useQuery({
+    queryKey: ['client-payout-membership', membershipId],
+    queryFn: () => getClientMembershipPayout(membershipId!),
+    enabled: !!user?.token && !!membershipId,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+};
+
+export const useClientPayoutMemberships = (membershipIds: string[]) => {
+  const { user } = useAuthStore();
+  const uniqueIds = Array.from(
+    new Set(membershipIds.map((id) => (id || '').trim()).filter(Boolean))
+  );
+
+  return useQueries({
+    queries: uniqueIds.map((membershipId) => ({
+      queryKey: ['client-payout-membership', membershipId],
+      queryFn: () => getClientMembershipPayout(membershipId),
+      enabled: !!user?.token && !!membershipId,
+      staleTime: 0,
+      refetchOnMount: 'always' as const,
+      retry: 1,
+    })),
   });
 };
 
@@ -576,6 +615,8 @@ export type {
   PayAtGymResponse,
   PendingApprovalItem,
   ClientPendingApprovalsResponse,
+  ClientPayoutInvoice,
+  ClientMembershipPayoutResponse,
 };
 
 
