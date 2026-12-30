@@ -10,7 +10,7 @@ import {
   MembershipSuccessStep,
   CheckoutDetails,
 } from '@/components/modules/payAtGym';
-import { usePayAtGym, useCancelPayAtGym, PayAtGymData } from '@/hook/useClient';
+import { useCancelPayAtGym, PayAtGymData } from '@/hook/useClient';
 
 type StepType = 'checkout' | 'pending' | 'declined' | 'success';
 
@@ -34,36 +34,19 @@ export default function MembershipCheckoutRoute() {
 
   const duration = (params.duration as string) || '3 Months';
 
-  const clubOwner =
-    (params.club_owner as string) ||
-    (params.clubOwner as string) ||
-    (params.clubOwnerId as string) ||
-    (params.ownerId as string) ||
-    (params.gymId as string) ||
-    '';
-
-  const planPriceId =
-    (params.membership_plan_price as string) ||
-    (params.planDocumentId as string) ||
-    (params.selectedPlanId as string) ||
-    (params.planId as string) ||
-    (params.planKey as string) ||
-    (params.duration as string) ||
-    '';
-
-  const initialMode = (params.initialMode as 'online' | 'gym') || 'gym';
-
   const [currentStep, setCurrentStep] = useState<StepType>(() => {
-    if (params.initialStep && ['checkout', 'pending', 'declined', 'success'].includes(params.initialStep as string)) {
+    if (
+      params.initialStep &&
+      ['checkout', 'pending', 'declined', 'success'].includes(params.initialStep as string)
+    ) {
       return params.initialStep as StepType;
     }
     return 'checkout';
   });
 
-  const [lastPaymentMethod] = useState<'Online (UPI)' | 'Verified by Gym'>('Verified by Gym');
+  const [lastPaymentMethod] = useState<'Online (UPI)' | 'Verified by Gym'>('Online (UPI)');
   const [pendingData, setPendingData] = useState<PayAtGymData | null>(null);
 
-  const { mutate: payAtGym, isPending: isPayingAtGym } = usePayAtGym();
   const { mutate: cancelPayAtGym, isPending: isCancellingPayAtGym } = useCancelPayAtGym();
 
   const details: CheckoutDetails = {
@@ -92,60 +75,6 @@ export default function MembershipCheckoutRoute() {
         gymContract: (params.gymContract as string) || '',
       },
     });
-  };
-
-  const handlePayAtGym = () => {
-    if (!clubOwner) {
-      Toast.show({
-        type: 'error',
-        text1: 'Gym Information Missing',
-        text2: 'Unable to identify the gym owner. Please return and select the gym again.',
-      });
-      return;
-    }
-
-    if (!planPriceId) {
-      Toast.show({
-        type: 'error',
-        text1: 'Plan Information Missing',
-        text2: 'Please select a valid membership plan.',
-      });
-      return;
-    }
-
-    payAtGym(
-      {
-        club_owner: clubOwner,
-        membership_plan_price: planPriceId,
-      },
-      {
-        onSuccess: (res) => {
-          if (res?.data) {
-            setPendingData(res.data);
-          }
-          Toast.show({
-            type: 'success',
-            text1: 'Request Submitted! 📩',
-            text2:
-              res?.message ||
-              'Please visit the gym reception to pay via Cash or UPI and activate your pass.',
-          });
-          setCurrentStep('pending');
-        },
-        onError: (err: any) => {
-          const errMsg =
-            err?.response?.data?.error?.message ||
-            err?.response?.data?.message ||
-            err?.message ||
-            'Failed to submit payment request. Please try again.';
-          Toast.show({
-            type: 'error',
-            text1: 'Request Failed',
-            text2: errMsg,
-          });
-        },
-      }
-    );
   };
 
   const formatRequestDate = (dateStr?: string) => {
@@ -253,10 +182,7 @@ export default function MembershipCheckoutRoute() {
         {currentStep === 'checkout' && (
           <CheckoutScreen
             details={details}
-            initialMode={initialMode}
-            isLoading={isPayingAtGym}
             onPayOnline={handlePayOnline}
-            onPayAtGym={handlePayAtGym}
             onBack={handleBack}
           />
         )}

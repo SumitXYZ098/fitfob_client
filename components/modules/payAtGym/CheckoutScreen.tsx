@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Rect } from 'react-native-svg';
@@ -13,22 +13,17 @@ export interface CheckoutDetails {
 
 interface CheckoutScreenProps {
   details: CheckoutDetails;
-  initialMode?: 'online' | 'gym';
   isLoading?: boolean;
   onPayOnline: () => void;
-  onPayAtGym: () => void;
   onBack: () => void;
 }
 
 export default function CheckoutScreen({
   details,
-  initialMode = 'online',
   isLoading = false,
   onPayOnline,
-  onPayAtGym,
   onBack,
 }: CheckoutScreenProps) {
-  const [paymentMode, setPaymentMode] = useState<'online' | 'gym'>(initialMode);
 
   const formattedPrice =
     typeof details.price === 'number'
@@ -143,54 +138,50 @@ export default function CheckoutScreen({
             marginTop: 26,
             marginBottom: 14,
           }}>
-          How would you like to pay?
+          Payment Method
         </Text>
 
-        {/* Option 1: Pay Online Now */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setPaymentMode('online')}
+        {/* Online Payment Card */}
+        <View
           style={{
             borderRadius: 20,
-            borderWidth: paymentMode === 'online' ? 1.5 : 1,
-            borderColor: paymentMode === 'online' ? '#E23744' : '#E2E8F0',
-            backgroundColor: paymentMode === 'online' ? '#FEF2F2' : '#FFFFFF',
+            borderWidth: 1.5,
+            borderColor: '#E23744',
+            backgroundColor: '#FEF2F2',
             padding: 16,
             marginBottom: 14,
-            shadowColor: paymentMode === 'online' ? '#E23744' : '#000',
+            shadowColor: '#E23744',
             shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: paymentMode === 'online' ? 0.08 : 0.02,
+            shadowOpacity: 0.08,
             shadowRadius: 8,
             elevation: 2,
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-            {/* Custom Radio Button */}
+            {/* Active Radio Indicator */}
             <View
               style={{
                 width: 22,
                 height: 22,
                 borderRadius: 11,
                 borderWidth: 2,
-                borderColor: paymentMode === 'online' ? '#E23744' : '#CBD5E1',
+                borderColor: '#E23744',
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginTop: 2,
                 marginRight: 12,
               }}>
-              {paymentMode === 'online' && (
-                <View
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: '#E23744',
-                  }}
-                />
-              )}
+              <View
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: '#E23744',
+                }}
+              />
             </View>
 
             <View style={{ flex: 1 }}>
-              {/* Title & Recommended Badge */}
+              {/* Title & Badge */}
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>
                   Pay Online Now
@@ -204,7 +195,7 @@ export default function CheckoutScreen({
                     marginLeft: 8,
                   }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: '#10B981' }}>
-                    Recommended
+                    Instant Pass
                   </Text>
                 </View>
               </View>
@@ -253,7 +244,7 @@ export default function CheckoutScreen({
                   marginTop: 12,
                   paddingTop: 10,
                   borderTopWidth: 1,
-                  borderTopColor: paymentMode === 'online' ? '#FECDD3' : '#F1F5F9',
+                  borderTopColor: '#FECDD3',
                 }}>
                 <Ionicons name="flash" size={14} color="#16A34A" style={{ marginRight: 6 }} />
                 <Text style={{ fontSize: 11, fontWeight: '700', color: '#16A34A' }}>
@@ -262,108 +253,7 @@ export default function CheckoutScreen({
               </View>
             </View>
           </View>
-        </TouchableOpacity>
-
-        {/* Option 2: Pay Directly at Gym */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setPaymentMode('gym')}
-          style={{
-            borderRadius: 20,
-            borderWidth: paymentMode === 'gym' ? 1.5 : 1,
-            borderColor: paymentMode === 'gym' ? '#E23744' : '#E2E8F0',
-            backgroundColor: paymentMode === 'gym' ? '#FEF2F2' : '#FFFFFF',
-            padding: 16,
-            shadowColor: paymentMode === 'gym' ? '#E23744' : '#000',
-            shadowOffset: { width: 0, height: 3 },
-            shadowOpacity: paymentMode === 'gym' ? 0.08 : 0.02,
-            shadowRadius: 8,
-            elevation: 2,
-          }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-            {/* Custom Radio Button */}
-            <View
-              style={{
-                width: 22,
-                height: 22,
-                borderRadius: 11,
-                borderWidth: 2,
-                borderColor: paymentMode === 'gym' ? '#E23744' : '#CBD5E1',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: 2,
-                marginRight: 12,
-              }}>
-              {paymentMode === 'gym' && (
-                <View
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: '#E23744',
-                  }}
-                />
-              )}
-            </View>
-
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>
-                Pay Directly at Gym
-              </Text>
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: '500',
-                  color: '#64748B',
-                  marginTop: 3,
-                }}>
-                Pay by Cash or UPI at the front desk
-              </Text>
-
-              {/* Method Chips */}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  marginTop: 10,
-                }}>
-                {['Cash', 'Reception UPI'].map((chip) => (
-                  <View
-                    key={chip}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderWidth: 1,
-                      borderColor: '#E2E8F0',
-                      borderRadius: 8,
-                      paddingHorizontal: 10,
-                      paddingVertical: 4,
-                    }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>
-                      {chip}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              {/* Approval Notice */}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  marginTop: 12,
-                  paddingTop: 10,
-                  borderTopWidth: 1,
-                  borderTopColor: paymentMode === 'gym' ? '#FECDD3' : '#F1F5F9',
-                }}>
-                <Ionicons name="time-outline" size={14} color="#D97706" style={{ marginRight: 6 }} />
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#D97706' }}>
-                  Needs gym owner approval after you pay
-                </Text>
-              </View>
-            </View>
-          </View>
-        </TouchableOpacity>
+        </View>
       </ScrollView>
 
       {/* Bottom Sticky Action Bar */}
@@ -391,11 +281,7 @@ export default function CheckoutScreen({
         <TouchableOpacity
           onPress={() => {
             if (isLoading) return;
-            if (paymentMode === 'online') {
-              onPayOnline();
-            } else {
-              onPayAtGym();
-            }
+            onPayOnline();
           }}
           disabled={isLoading}
           activeOpacity={0.88}
@@ -417,18 +303,11 @@ export default function CheckoutScreen({
           }}>
           {isLoading ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : paymentMode === 'online' ? (
+          ) : (
             <>
               <Ionicons name="flash" size={16} color="#FFFFFF" />
               <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>
                 Pay {formattedPrice} Online
-              </Text>
-            </>
-          ) : (
-            <>
-              <Ionicons name="paper-plane" size={16} color="#FFFFFF" />
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>
-                Send Request to Gym
               </Text>
             </>
           )}

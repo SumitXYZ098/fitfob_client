@@ -165,6 +165,29 @@ export default function BuyMembershipScreen() {
     : selectedDuration;
   const selectedContract = selectedClubPlan ? selectedClubPlan?.gymContract : null
 
+  const navigateToReviewAndBuy = () => {
+    const planDocumentId =
+      selectedClubPlan?.documentId ||
+      (selectedClubPlan?.id ? String(selectedClubPlan.id) : '') ||
+      selectedClubPlan?.plan;
+
+    router.push({
+      pathname: '/membership/review-and-buy' as any,
+      params: {
+        gymName,
+        membershipTier: planTitle,
+        membershipPrice: planPrice,
+        duration: planDuration,
+        passTitle: 'None',
+        visits: '0',
+        outdoorPassPrice: '0',
+        validityDays: '0',
+        planDocumentId,
+        gymContract: selectedContract || (params.gymContract as string) || '',
+      },
+    });
+  };
+
   const handleContinue = () => {
     if (hasPendingApproval) {
       Toast.show({
@@ -181,53 +204,7 @@ export default function BuyMembershipScreen() {
       return;
     }
 
-    const rawDurationKey = selectedClubPlan?.plan || selectedDuration;
-    const durationKey =
-      rawDurationKey === '6months'
-        ? 'six_months'
-        : rawDurationKey === 'annual' || rawDurationKey === '12months'
-        ? 'twelve_months'
-        : rawDurationKey;
-
-    const planPriceDocId =
-      selectedClubPlan?.documentId ||
-      (selectedClubPlan?.id ? String(selectedClubPlan.id) : '') ||
-      durationKey;
-
-    const clubOwner =
-      (params.club_owner as string) ||
-      (params.clubOwner as string) ||
-      (params.ownerId as string) ||
-      (params.gymId as string) ||
-      selectedClubPlan?.club_owner ||
-      selectedClubPlan?.clubOwner ||
-      '';
-
-    const resolvedLocation =
-      (params.gymAddress as string) ||
-      (params.gymLocation as string) ||
-      (params.address as string) ||
-      'Phase 7, Mohali';
-
-    router.push({
-      pathname: '/membership/checkout' as any,
-      params: {
-        gymName,
-        gymLocation: resolvedLocation,
-        gymAddress: resolvedLocation,
-        gymId: (params.gymId as string) || '',
-        club_owner: clubOwner,
-        clubOwner: clubOwner,
-        selectedPlanName: planTitle,
-        selectedPlanPrice: planPrice,
-        duration: planDuration,
-        initialMode: 'online',
-        planDocumentId: planPriceDocId,
-        membership_plan_price: planPriceDocId,
-        gymContract: selectedContract || (params.gymContract as string) || '',
-        planKey: selectedClubPlan?.plan || '',
-      },
-    });
+    navigateToReviewAndBuy();
   };
 
   const handleAddOutdoorPass = () => {
@@ -250,29 +227,7 @@ export default function BuyMembershipScreen() {
 
   const handleSkipAddOn = () => {
     setIsAddOnModalOpen(false);
-    router.push({
-      pathname: '/membership/review-and-buy' as any,
-      params: {
-        gymName,
-        membershipTier: planTitle,
-        membershipPrice: planPrice,
-        duration: planDuration,
-        passTitle: 'None',
-        visits: '0',
-        outdoorPassPrice: '0',
-        validityDays: '0',
-        planDocumentId:
-          selectedClubPlan?.documentId ||
-          (selectedClubPlan?.id ? String(selectedClubPlan.id) : '') ||
-          selectedClubPlan?.plan,
-        gymContract: selectedContract,
-      },
-    });
-  };
-
-  const handlePayAtGym = () => {
-    setIsAddOnModalOpen(false);
-    handleContinue();
+    navigateToReviewAndBuy();
   };
 
   return (
@@ -597,18 +552,6 @@ export default function BuyMembershipScreen() {
               className="mt-3 w-full items-center justify-center bg-slate-100 py-3.5">
               <Text className="font-semibold text-[15px] text-slate-700">
                 Skip for now
-              </Text>
-            </TouchableOpacity>
-
-            {/* Pay at Gym Button */}
-            <TouchableOpacity
-              onPress={handlePayAtGym}
-              activeOpacity={0.8}
-              style={{ borderRadius: 16 }}
-              className="mt-3 w-full flex-row items-center justify-center border border-slate-200 bg-white py-3.5">
-              <Ionicons name="storefront-outline" size={17} color="#0F172A" style={{ marginRight: 6 }} />
-              <Text className="font-bold text-[15px] text-slate-800">
-                Pay at Gym
               </Text>
             </TouchableOpacity>
           </View>
