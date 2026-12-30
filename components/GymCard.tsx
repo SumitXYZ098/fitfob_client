@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { useToggleFavorite } from '@/hook/useClient';
 import { getApiBaseUrl } from '@/store/useEnvStore';
+import { resolveGymLocationAndDistance } from '@/utility/distance';
 
 export interface HolidayItem {
   id?: number | string;
@@ -45,6 +46,7 @@ export interface GymItem {
   city?: string;
   address?: string;
   distance?: string;
+  distanceKm?: number | null;
   coordinate?: { latitude: number; longitude: number };
   description?: string;
   holidays?: HolidayItem[];
@@ -503,7 +505,10 @@ export function formatPlanNameAndDuration(p: any): FormattedPlanInfo {
   };
 }
 
-export const mapClubOwnerToGym = (item: any): GymItem => {
+export const mapClubOwnerToGym = (
+  item: any,
+  userCoords?: { latitude?: number | null; longitude?: number | null } | null
+): GymItem => {
   if (!item) {
     return {
       id: Math.random().toString(),
@@ -514,8 +519,18 @@ export const mapClubOwnerToGym = (item: any): GymItem => {
       isOpen: true,
       isVerified: false,
       images: [],
+      distanceKm: null,
     };
   }
+
+  // Guard against Array.prototype.map passing (item, index, array) as second arg
+  const validUserCoords =
+    userCoords &&
+    typeof userCoords === 'object' &&
+    typeof userCoords.latitude === 'number' &&
+    typeof userCoords.longitude === 'number'
+      ? userCoords
+      : null;
 
   // Handle nested club relations (e.g. { club: ... } or { clubOwner: ... })
   const clubData = item.club || item.clubOwner || item.gym || item;
@@ -661,6 +676,10 @@ export const mapClubOwnerToGym = (item: any): GymItem => {
   }
 
   const docId = data.documentId || (typeof data.id === 'string' ? data.id : undefined);
+  const { coordinate, distanceKm, distance } = resolveGymLocationAndDistance(
+    { ...data, distance: data.distance ?? item.distance, distanceUnit: data.distanceUnit ?? item.distanceUnit },
+    validUserCoords
+  );
 
   return {
     id: String(data.documentId || data._id || data.id || Math.random().toString()),
@@ -677,15 +696,9 @@ export const mapClubOwnerToGym = (item: any): GymItem => {
     services,
     city: data.city || data.location?.city || '',
     address: data.address || data.location?.address || data.clubAddress || '',
-    distance: data.distance
-      ? typeof data.distance === 'number'
-        ? `${data.distance.toFixed(2)} ${data.distanceUnit || 'km'}`
-        : `${data.distance} ${data.distanceUnit || 'km'}`
-      : undefined,
-    coordinate: {
-      latitude: Number(data.latitude || data.lat || 30.8321),
-      longitude: Number(data.longitude || data.lng || 76.6873),
-    },
+    distance,
+    distanceKm,
+    coordinate,
     description: data.description || data.about || data.bio || '',
     holidays: Array.isArray(data.holidays) ? data.holidays : [],
     membershipPlans: Array.isArray(rawPlans) ? rawPlans : [],
@@ -972,12 +985,21 @@ const GymCard = React.memo(function GymCard({
         </View>
 
         {/* Location & Distance */}
-        {Boolean(gym.distance) && (
-          <View className="mt-1 flex-row items-center">
-            <Ionicons name="location-outline" size={13} color="#9CA3AF" />
-            <Text className="ml-1 flex-1 font-regular text-xs text-secondaryText" numberOfLines={1}>
-              {gym.distance ? `${gym.distance} away` : ''}
-            </Text>
+        {(Boolean(gym.distance) || Boolean(gym.address || gym.city)) && (
+          <View className="mt-1.5 flex-row items-center">
+            {Boolean(gym.distance) && (
+              <View className="mr-2 flex-row items-center rounded-full bg-[#FFEAEF] px-2.5 py-0.5">
+                <Ionicons name="navigate" size={11} color="#E23744" />
+                <Text className="ml-1 font-semibold text-xs text-[#E23744]">
+                  {gym.distance} away
+                </Text>
+              </View>
+            )}
+            {Boolean(gym.address || gym.city) && (
+              <Text className="flex-1 font-regular text-xs text-secondaryText" numberOfLines={1}>
+                {gym.address || gym.city}
+              </Text>
+            )}
           </View>
         )}
 

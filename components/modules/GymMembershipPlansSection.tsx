@@ -468,11 +468,11 @@ export default function GymMembershipPlansSection({
                   ? 'border-red-200 bg-red-50/20'
                   : 'border-slate-200 bg-white'
               } p-4 shadow-xs`}>
-              {/* Top row: Plan Name + Duration badge + Price */}
+              {/* Top row: Plan Name + Duration badge + Price (original compact card height) */}
               <View className="flex-row items-start justify-between">
-                <View className="flex-row items-center gap-2.5">
+                <View className="flex-1 flex-row items-center gap-2 pr-2">
                   <View
-                    className={`h-9 w-9 items-center justify-center rounded-xl ${
+                    className={`h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                       isThisActivePlan
                         ? 'bg-emerald-500/15'
                         : isAlreadyMember
@@ -481,83 +481,103 @@ export default function GymMembershipPlansSection({
                     }`}>
                     <Ionicons
                       name={isThisActivePlan ? 'checkmark-circle' : 'barbell-outline'}
-                      size={18}
+                      size={16}
                       color={isThisActivePlan ? '#10B981' : isAlreadyMember ? '#64748B' : '#E23744'}
                     />
                   </View>
-                  <View>
-                    <View className="flex-row items-center gap-2">
+                  <View className="flex-1">
+                    <View className="flex-row items-center gap-1.5">
                       <Text
-                        className={`font-bold text-base ${
+                        className={`font-bold text-[14px] ${
                           isThisActivePlan
                             ? 'text-emerald-900'
                             : isAlreadyMember
                             ? 'text-slate-700'
                             : 'text-slate-900'
-                        }`}>
+                        }`}
+                        numberOfLines={1}>
                         {displayTitle}
                       </Text>
                       {isThisActivePlan ? (
-                        <View className="flex-row items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5">
-                          <Ionicons name="checkmark-circle" size={10} color="#FFFFFF" />
-                          <Text className="text-[10px] font-bold text-white">
-                            YOUR ACTIVE PLAN
+                        <View className="flex-row items-center gap-0.5 rounded-full bg-emerald-600 px-2 py-0.5">
+                          <Ionicons name="checkmark-circle" size={9} color="#FFFFFF" />
+                          <Text className="text-[9px] font-bold text-white">
+                            ACTIVE
                           </Text>
                         </View>
                       ) : isAlreadyMember ? (
-                        <View className="rounded-full bg-slate-200/80 px-2 py-0.5 border border-slate-300">
-                          <Text className="text-[10px] font-bold text-slate-600">
-                            {isMemberOfThisClub ? 'Current Member' : 'Disabled'}
+                        <View className="rounded-full bg-slate-200/80 px-1.5 py-0.5 border border-slate-300">
+                          <Text className="text-[9px] font-bold text-slate-600">
+                            {isMemberOfThisClub ? 'Current' : 'Disabled'}
                           </Text>
                         </View>
                       ) : hasPendingApproval ? (
-                        <View className="rounded-full bg-amber-50 px-2 py-0.5 border border-amber-200">
-                          <Text className="text-[10px] font-bold text-amber-700">
-                            Approval Pending
+                        <View className="rounded-full bg-amber-50 px-1.5 py-0.5 border border-amber-200">
+                          <Text className="text-[9px] font-bold text-amber-700">
+                            Pending
                           </Text>
                         </View>
                       ) : isBestValue ? (
-                        <View className="rounded-full bg-rose-50 px-2 py-0.5 border border-rose-200">
-                          <Text className="text-[10px] font-bold text-[#E23744]">
+                        <View className="rounded-full bg-rose-50 px-1.5 py-0.5 border border-rose-200">
+                          <Text className="text-[9px] font-bold text-[#E23744]">
                             Best Value
                           </Text>
                         </View>
                       ) : null}
                     </View>
-                    <View className="flex-row items-center gap-1.5 mt-0.5">
-                      <Ionicons name="calendar-outline" size={12} color="#64748B" />
-                      <Text className="text-xs font-semibold text-slate-500">
+                    <View className="flex-row items-center gap-1 mt-0.5">
+                      <Ionicons name="calendar-outline" size={11} color="#64748B" />
+                      <Text className="text-[11px] font-semibold text-slate-500">
                         {plan.monthDuration} Month{plan.monthDuration > 1 ? 's' : ''} Duration
                       </Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Price */}
-                <View className="items-end">
-                  <Text
-                    className={`font-extrabold text-lg ${
-                      isThisActivePlan
-                        ? 'text-emerald-900'
-                        : isAlreadyMember
-                        ? 'text-slate-600'
-                        : 'text-slate-900'
-                    }`}>
-                    ₹{plan.price.toLocaleString('en-IN')}
-                  </Text>
+                {/* Price (compact: monthly on top, full plan price below) */}
+                <View className="shrink-0 items-end">
                   {plan.monthDuration > 1 ? (
-                    <Text
-                      className={`text-[11px] font-semibold ${
-                        isThisActivePlan
-                          ? 'text-emerald-700'
-                          : isAlreadyMember
-                          ? 'text-slate-500'
-                          : 'text-emerald-600'
-                      }`}>
-                      ₹{monthlyEquivalent.toLocaleString('en-IN')}/mo
-                    </Text>
+                    <>
+                      <Text
+                        className={`font-extrabold text-[15px] leading-tight ${
+                          isThisActivePlan
+                            ? 'text-emerald-900'
+                            : isAlreadyMember
+                            ? 'text-slate-600'
+                            : 'text-slate-900'
+                        }`}>
+                        ₹{monthlyEquivalent.toLocaleString('en-IN')}
+                        <Text className="text-[11px] font-semibold text-slate-500">
+                          /mo
+                        </Text>
+                      </Text>
+                      <Text
+                        className={`mt-0.5 text-[11px] font-semibold ${
+                          isThisActivePlan
+                            ? 'text-emerald-700'
+                            : isAlreadyMember
+                            ? 'text-slate-500'
+                            : 'text-emerald-600'
+                        }`}>
+                        ₹{plan.price.toLocaleString('en-IN')} total
+                      </Text>
+                    </>
                   ) : (
-                    <Text className="text-[11px] font-medium text-slate-400">/month</Text>
+                    <>
+                      <Text
+                        className={`font-extrabold text-[15px] leading-tight ${
+                          isThisActivePlan
+                            ? 'text-emerald-900'
+                            : isAlreadyMember
+                            ? 'text-slate-600'
+                            : 'text-slate-900'
+                        }`}>
+                        ₹{plan.price.toLocaleString('en-IN')}
+                      </Text>
+                      <Text className="mt-0.5 text-[11px] font-medium text-slate-400">
+                        /month
+                      </Text>
+                    </>
                   )}
                 </View>
               </View>

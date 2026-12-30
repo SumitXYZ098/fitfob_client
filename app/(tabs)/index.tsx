@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable react-hooks/purity */
-import React, { useState, useCallback, useEffect, useMemo,} from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -25,232 +25,23 @@ import HomeGymBackground from '@/components/HomeGymBackground';
 import OpenStreetMapLocationModal, {
   SelectedLocationData,
 } from '@/components/modules/OpenStreetMapLocationModal';
+import GymQuickFilterBar from '@/components/modules/GymQuickFilterBar';
+import GymFiltersSheet from '@/components/modules/GymFiltersSheet';
 import { useNearbyGyms, useGetFavorites, extractFavoriteIds } from '@/hook/useClient';
 import { useLocationStore } from '@/store/useLocationStore';
-import { getApiBaseUrl } from '@/store/useEnvStore';
+import {
+  applyGymFilters,
+  countActiveGymFilters,
+  DEFAULT_GYM_FILTERS,
+  getSortLabel,
+  GymFilterState,
+} from '@/utility/gymFilters';
 import GymCard, {
-  formatPlanNameAndDuration,
-  formatGymTitle,
   GymCardSkeleton,
   GymItem,
   gymMatchesCategory,
+  mapClubOwnerToGym,
 } from '@/components/GymCard';
-
-
-
-const extractStringList = (val: any): string[] => {
-  if (!val) return [];
-  if (Array.isArray(val)) {
-    return val
-      .map((item) => {
-        if (typeof item === 'string') return item.trim();
-        if (item && typeof item === 'object') {
-          return String(item.name || item.title || item.category || item.service || item.value || '').trim();
-        }
-        return String(item).trim();
-      })
-      .filter(Boolean);
-  }
-  if (typeof val === 'string') {
-    return val.split(',').map((s) => s.trim()).filter(Boolean);
-  }
-  if (typeof val === 'object') {
-    const text = val.name || val.title || val.category || val.service;
-    if (text) return [String(text).trim()];
-  }
-  return [];
-};
-
-function calculateDistanceKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
-  const R = 6371; // Earth's radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Number((R * c).toFixed(1));
-}
-
-const mapClubOwnerToGym = (item: any): GymItem => {
-  const data = item?.attributes ? { id: item.id, ...item.attributes } : item || {};
-
-  const rawTitle =
-    data.clubName ||
-    data.businessName ||
-    data.gymName ||
-    data.name ||
-    data.title ||
-    data.club_name ||
-    'Fitness Club';
-  const title = formatGymTitle(rawTitle);
-
-  const ratingVal = data.rating || data.avgRating || data.reviewsRating || 4.5;
-  const rating =
-    typeof ratingVal === 'string' && ratingVal.includes('/') ? ratingVal : `${ratingVal}/5`;
-
-  const rawServices = extractStringList(data.services || data.service);
-  const rawCategories = extractStringList(data.categories || data.category);
-  const rawActivities = extractStringList(data.activities || data.activity);
-  const rawFacilities = extractStringList(data.facilities || data.facility);
-  const rawAmenities = extractStringList(data.amenities);
-  const clubType = data.clubType || data.club_type || data.type || '';
-
-  // Determine display category
-  let category = 'Gyms';
-  const lowerTitle = title.toLowerCase();
-  if (rawCategories.length > 0) {
-    category = rawCategories[0];
-  } else if (rawServices.length > 0) {
-    category = rawServices[0];
-  } else if (clubType) {
-    category = clubType;
-  } else if (lowerTitle.includes('yoga')) {
-    category = 'Yoga';
-  } else if (lowerTitle.includes('box')) {
-    category = 'Boxing';
-  } else if (lowerTitle.includes('dance')) {
-    category = 'Dance';
-  } else if (lowerTitle.includes('crossfit')) {
-    category = 'CrossFit';
-  } else if (lowerTitle.includes('zumba')) {
-    category = 'Zumba';
-  } else if (lowerTitle.includes('pilates')) {
-    category = 'Pilates';
-  }
-
-  let amenities: string[] = Array.from(new Set([...rawAmenities, ...rawFacilities]));
-  if (!amenities.length) {
-    amenities = ['AC', 'Wi-Fi', 'Trainers', 'Shower', 'Parking'];
-  }
-
-  const services: string[] = Array.from(
-    new Set([...rawServices, ...rawActivities, ...rawCategories, category])
-  );
-
-  const rawPlans =
-    data.membershipPlans ||
-    item.membershipPlans ||
-    (item.club && item.club.membershipPlans) ||
-    (item.clubOwner && item.clubOwner.membershipPlans) ||
-    data.plans ||
-    item.plans ||
-    [];
-
-  let price = '';
-  if (Array.isArray(rawPlans) && rawPlans.length > 0) {
-    const activePlans = rawPlans.filter((p: any) => p && (p.isActive === undefined || p.isActive === true));
-    if (activePlans.length > 0) {
-      const monthlyPlan = activePlans.find((p: any) => {
-        const slug = String(p.plan || '').toLowerCase();
-        const name = String(p.planName || p.name || '').toLowerCase();
-        return p.monthDuration === 1 || slug === 'monthly' || slug.includes('month') || name.includes('month');
-      });
-      const displayPlan = monthlyPlan || activePlans[0];
-      const info = formatPlanNameAndDuration(displayPlan);
-      if (info.price > 0) {
-        price = `₹${info.price.toLocaleString('en-IN')}/Monthly`;
-      }
-    }
-  }
-
-  if (!price) {
-    const rawFallbackPrice =
-      data.price ||
-      item.price ||
-      data.monthlyPrice ||
-      item.monthlyPrice ||
-      data.startingPrice ||
-      item.startingPrice;
-    if (rawFallbackPrice) {
-      const numPrice = Number(rawFallbackPrice);
-      price = !isNaN(numPrice) ? `₹${numPrice.toLocaleString('en-IN')}/Monthly` : String(rawFallbackPrice);
-    } else {
-      price = '₹1200/Monthly';
-    }
-  }
-
-  const isOpen = data.isOpen !== undefined ? Boolean(data.isOpen) : true;
-  const isVerified =
-    data.isVerified !== undefined
-      ? Boolean(data.isVerified)
-      : data.verification_status === 'approved' || true;
-
-  const fallbackImages = [
-    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1000&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=1000&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=1000&auto=format&fit=crop',
-  ];
-
-  let images: string[] = [];
-  const rawImages =
-    data.club_photos ||
-    data.clubPhotos ||
-    data.photos ||
-    data.images ||
-    data.gallery ||
-    [];
-
-  if (Array.isArray(rawImages) && rawImages.length > 0) {
-    images = rawImages
-      .map((img: any) => {
-        const url =
-          img?.url ||
-          img?.formats?.large?.url ||
-          img?.formats?.medium?.url ||
-          img?.formats?.small?.url ||
-          (typeof img === 'string' ? img : null);
-        if (!url) return null;
-        return url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
-      })
-      .filter(Boolean) as string[];
-  } else if (data.coverImage?.url || data.logo?.url) {
-    const single = data.coverImage?.url || data.logo?.url;
-    images = [single.startsWith('http') ? single : `${getApiBaseUrl()}${single}`];
-  }
-
-  if (!images.length) {
-    images = fallbackImages;
-  }
-
-  return {
-    id: String(data.documentId || data._id || data.id || Math.random().toString()),
-    documentId: data.documentId ? String(data.documentId) : (typeof data.id === 'string' ? data.id : undefined),
-    title,
-    rating,
-    amenities,
-    price,
-    isOpen,
-    isVerified,
-    images,
-    category,
-    categories: rawCategories,
-    services,
-    city: data.city || data.location?.city || '',
-    address: data.address || data.location?.address || data.clubAddress || '',
-    distance: data.distance
-      ? typeof data.distance === 'number'
-        ? `${data.distance.toFixed(2)} ${data.distanceUnit || 'km'}`
-        : `${data.distance} ${data.distanceUnit || 'km'}`
-      : undefined,
-    coordinate: {
-      latitude: Number(data.latitude || data.lat || 30.8321),
-      longitude: Number(data.longitude || data.lng || 76.6873),
-    },
-    description: data.description || data.about || data.bio || '',
-    holidays: Array.isArray(data.holidays) ? data.holidays : [],
-    membershipPlans: Array.isArray(rawPlans) ? rawPlans : [],
-  };
-};
 
 // ─── Main HomeScreen Component ───────────────────────────────────────────
 
@@ -275,6 +66,8 @@ export default function HomeScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [filters, setFilters] = useState<GymFilterState>(DEFAULT_GYM_FILTERS);
+  const [isFiltersSheetVisible, setIsFiltersSheetVisible] = useState(false);
 
 
   const { data: favoritesData } = useGetFavorites();
@@ -431,94 +224,28 @@ export default function HomeScreen() {
             ? nearbyData.results
             : [];
 
-    return rawList.map((item: any) => {
-      const g = mapClubOwnerToGym(item);
-      if (!g.distance && coords?.latitude && coords?.longitude && g.coordinate?.latitude && g.coordinate?.longitude) {
-        const d = calculateDistanceKm(coords.latitude, coords.longitude, g.coordinate.latitude, g.coordinate.longitude);
-        if (d > 0) {
-          g.distance = `${d} km`;
-        }
-      }
-      return g;
-    });
+    return rawList.map((item: any) => mapClubOwnerToGym(item, coords));
   }, [nearbyData, coords]);
 
+  const activeFilterCount = useMemo(() => countActiveGymFilters(filters), [filters]);
+  const effectiveRadius = filters.maxDistanceKm ?? searchRadius;
+
   const filteredGyms = useMemo(() => {
-    // 1. Instant Search Query Filter by clubName and title
-    const activeSearch = searchQuery.trim().toLowerCase();
-    let searchFiltered = gyms;
-
-    if (activeSearch) {
-      searchFiltered = gyms.filter((gym) => {
-        const inTitle = (gym.title || '').toLowerCase().includes(activeSearch);
-        const inCity =
-          (gym.city || '').toLowerCase().includes(activeSearch) ||
-          (gym.city && activeSearch.includes(gym.city.toLowerCase()));
-        const inAddress = (gym.address || '').toLowerCase().includes(activeSearch);
-        const inCategory = (gym.category || '').toLowerCase().includes(activeSearch);
-        const inCategories = gym.categories?.some((c) => c.toLowerCase().includes(activeSearch));
-        const inAmenities = gym.amenities?.some((a) => a.toLowerCase().includes(activeSearch));
-        const inServices = gym.services?.some((s) => s.toLowerCase().includes(activeSearch));
-        const inDesc = (gym.description || '').toLowerCase().includes(activeSearch);
-
-        return (
-          inTitle ||
-          inCity ||
-          inAddress ||
-          inCategory ||
-          inCategories ||
-          inAmenities ||
-          inServices ||
-          inDesc
-        );
-      });
-
-      // Prioritize gyms whose clubName / title directly matches the query
-      searchFiltered.sort((a, b) => {
-        const aName = (a.title || '').toLowerCase();
-        const bName = (b.title || '').toLowerCase();
-        const aStarts = aName.startsWith(activeSearch);
-        const bStarts = bName.startsWith(activeSearch);
-        if (aStarts && !bStarts) return -1;
-        if (!aStarts && bStarts) return 1;
-
-        const aIncludes = aName.includes(activeSearch);
-        const bIncludes = bName.includes(activeSearch);
-        if (aIncludes && !bIncludes) return -1;
-        if (!aIncludes && bIncludes) return 1;
-        return 0;
-      });
-    }
-
-    // 2. Filter by Search Range / Radius (up to searchRadius km, min 2km, max 20km)
-    let radiusFiltered = searchFiltered.filter((gym) => {
-      if (gym.distance) {
-        const distNum = parseFloat(gym.distance);
-        if (!isNaN(distNum)) {
-          return distNum <= searchRadius;
-        }
-      }
-      return true;
+    return applyGymFilters({
+      gyms,
+      filters,
+      searchRadius: effectiveRadius,
+      selectedCategory,
+      searchQuery,
     });
+  }, [gyms, filters, effectiveRadius, selectedCategory, searchQuery]);
 
-    if (!selectedCategory || selectedCategory === 'All') {
-      return radiusFiltered;
+  const handleApplyFilters = (nextFilters: GymFilterState) => {
+    setFilters(nextFilters);
+    if (nextFilters.maxDistanceKm !== null && nextFilters.maxDistanceKm > searchRadius) {
+      setSearchRadius(nextFilters.maxDistanceKm);
     }
-
-    // 3. Prioritize: cards matching selectedCategory appear FIRST!
-    const matching: GymItem[] = [];
-    const others: GymItem[] = [];
-
-    radiusFiltered.forEach((g) => {
-      if (gymMatchesCategory(g, selectedCategory)) {
-        matching.push(g);
-      } else {
-        others.push(g);
-      }
-    });
-
-    return [...matching, ...others];
-  }, [gyms, selectedCategory, searchQuery, searchRadius]);
+  };
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -575,9 +302,7 @@ export default function HomeScreen() {
                   />
                 )}
                 {/* Search Range Badge */}
-                <View className="ml-2 rounded-full  x-2 py-0.5">
-                  
-                </View>
+                <View className="ml-2 rounded-full x-2 py-0.5" />
               </View>
               <Text className="font-regular text-[11px] text-slate-400" numberOfLines={1}>
                 Tap to change location & range ({searchRadius}km)
@@ -623,7 +348,6 @@ export default function HomeScreen() {
         {/* 2. Search Bar */}
         <View className="my-2 px-4">
           <View className="flex-row items-center rounded-full border border-[#F3F4F6] bg-white px-4 py-2 shadow-sm">
-            {/* <Feather name="search" size={18} color="#9CA3AF" style={{ marginRight: 8 }} /> */}
             <TextInput
               placeholder="Search club name..."
               placeholderTextColor="#9CA3AF"
@@ -713,9 +437,22 @@ export default function HomeScreen() {
           </LinearGradient>
         </View>
 
+        {/* 4.5 Practical Quick Filters Bar */}
+        <GymQuickFilterBar
+          filters={filters}
+          onChangeFilters={handleApplyFilters}
+          onOpenSheet={() => setIsFiltersSheetVisible(true)}
+          containerStyle={{ marginTop: 4, marginBottom: 2 }}
+        />
+
         {/* 5. Nearby Gym Section Header */}
-        <View className="mb-3 mt-4 flex-row items-center justify-between px-4">
-          <Text className="font-bold text-xl text-darkText">Nearby Gym</Text>
+        <View className="mb-3 mt-3 flex-row items-center justify-between px-4">
+          <View>
+            <Text className="font-bold text-xl text-darkText">Nearby Gym</Text>
+            <Text className="mt-0.5 font-regular text-xs text-slate-400">
+              Within {effectiveRadius} km • {getSortLabel(filters.sortBy)}
+            </Text>
+          </View>
           {filteredGyms.length > 0 && (
             <TouchableOpacity
               onPress={() => router.push('/gym/ViewAllScreen' as any)}
@@ -749,170 +486,189 @@ export default function HomeScreen() {
                 />
               );
             })
-          ) : (selectedCategory !== 'All' || searchQuery.trim()) ? (
-            <View className="my-6 items-center justify-center rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
-              <View className="mb-3 h-16 w-16 items-center justify-center rounded-full bg-[#FFEAEF]">
-                <Ionicons name="filter-outline" size={30} color="#E23744" />
-              </View>
-              <Text className="mt-1 text-center font-bold text-lg text-darkText">
-                {searchQuery.trim()
-                  ? `No Clubs Matching "${searchQuery.trim()}"`
-                  : `No ${selectedCategory !== 'All' ? selectedCategory : 'Results'} Found`}
-              </Text>
-              <Text className="mt-1 px-4 text-center font-regular text-xs text-secondaryText leading-5">
-                {searchQuery.trim()
-                  ? `We couldn't find any club matching "${searchQuery.trim()}". Try searching with another club name.`
-                  : `We couldn't find any ${selectedCategory !== 'All' ? selectedCategory.toLowerCase() : ''} options. Try exploring other categories or view all clubs.`}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setSelectedCategory('All');
-                  handleClearSearch();
-                  setCategoryAnimTrigger({ id: 'All', time: Date.now() });
-                }}
-                activeOpacity={0.85}
-                className="mt-4 flex-row items-center rounded-full bg-[#E23744] px-5 py-2.5 shadow-sm">
-                <Ionicons name="refresh" size={15} color="#FFF" />
-                <Text className="ml-1.5 font-semibold text-xs text-white">Show All Gyms</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View
-              style={{
-                marginVertical: 16,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 24,
-                borderWidth: 1,
-                borderColor: '#F1F5F9',
-                backgroundColor: '#FFFFFF',
-                padding: 24,
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.05,
-                shadowRadius: 8,
-                elevation: 2,
-              }}>
-              <View
-                style={{
-                  marginBottom: 12,
-                  height: 64,
-                  width: 64,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 32,
-                  backgroundColor: '#FFEAEF',
-                }}>
-                <Ionicons name="location-outline" size={32} color="#E23744" />
-              </View>
-              <Text
-                style={{
-                  marginTop: 4,
-                  textAlign: 'center',
-                  fontSize: 18,
-                  fontWeight: '700',
-                  color: '#0F172A',
-                }}>
-                {formattedCityName
-                  ? `No Gyms Found in ${formattedCityName}`
-                  : 'No Gyms Found in This Area'}
-              </Text>
-              <Text
-                style={{
-                  marginTop: 8,
-                  paddingHorizontal: 12,
-                  textAlign: 'center',
-                  fontSize: 13,
-                  lineHeight: 20,
-                  color: '#64748B',
-                }}>
-                {formattedCityName
-                  ? `We couldn't find any fitness clubs registered within ${searchRadius} km of ${formattedCityName}. Try expanding your search range up to 20 km or search in another city.`
-                  : `We couldn't find any fitness clubs registered within ${searchRadius} km of this location. Try expanding your search range up to 20 km or search in another city.`}
-              </Text>
-
-              {/* Action Buttons */}
-              <View style={{ marginTop: 20, width: '100%', gap: 10 }}>
-                {searchRadius < 20 && (
+          ) : (selectedCategory !== 'All' || searchQuery.trim() || activeFilterCount > 0) ? (
+                <View className="my-6 items-center justify-center rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
+                  <View className="mb-3 h-16 w-16 items-center justify-center rounded-full bg-[#FFEAEF]">
+                    <Ionicons name="filter-outline" size={30} color="#E23744" />
+                  </View>
+                  <Text className="mt-1 text-center font-bold text-lg text-darkText">
+                    {searchQuery.trim()
+                      ? `No Clubs Matching "${searchQuery.trim()}"`
+                      : activeFilterCount > 0
+                        ? 'No Gyms Match Your Filters'
+                        : `No ${selectedCategory !== 'All' ? selectedCategory : 'Results'} Found`}
+                  </Text>
+                  <Text className="mt-1 px-4 text-center font-regular text-xs text-secondaryText leading-5">
+                    {searchQuery.trim()
+                      ? `We couldn't find any club matching "${searchQuery.trim()}". Try searching with another club name.`
+                      : activeFilterCount > 0
+                        ? 'Try loosening your distance, budget, or amenity filters to see more nearby clubs.'
+                        : `We couldn't find any ${selectedCategory !== 'All' ? selectedCategory.toLowerCase() : ''} options. Try exploring other categories or view all clubs.`}
+                  </Text>
                   <TouchableOpacity
-                    onPress={() => setSearchRadius(20)}
+                    onPress={() => {
+                      setSelectedCategory('All');
+                      setFilters(DEFAULT_GYM_FILTERS);
+                      handleClearSearch();
+                      setCategoryAnimTrigger({ id: 'All', time: Date.now() });
+                    }}
                     activeOpacity={0.85}
-                    style={{
-                      width: '100%',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: 9999,
-                      backgroundColor: '#E23744',
-                      paddingVertical: 14,
-                    }}>
-                    <Ionicons name="expand-outline" size={17} color="#FFF" />
-                    <Text style={{ marginLeft: 8, fontWeight: '700', fontSize: 14, color: '#FFF' }}>
-                      Expand Search to 20 km Radius
+                    className="mt-4 flex-row items-center rounded-full bg-[#E23744] px-5 py-2.5 shadow-sm">
+                    <Ionicons name="refresh" size={15} color="#FFF" />
+                    <Text className="ml-1.5 font-semibold text-xs text-white">
+                      {activeFilterCount > 0 ? 'Clear Filters & Show All' : 'Show All Gyms'}
                     </Text>
                   </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  onPress={() => setIsLocationModalVisible(true)}
-                  activeOpacity={0.85}
+                </View>
+              ) : (
+                <View
                   style={{
-                    width: '100%',
-                    flexDirection: 'row',
+                    marginVertical: 16,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: 9999,
+                    borderRadius: 24,
                     borderWidth: 1,
-                    borderColor: 'rgba(226, 55, 68, 0.25)',
-                    backgroundColor: '#FFEAEF',
-                    paddingVertical: 14,
+                    borderColor: '#F1F5F9',
+                    backgroundColor: '#FFFFFF',
+                    padding: 24,
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.05,
+                    shadowRadius: 8,
+                    elevation: 2,
                   }}>
-                  <Ionicons name="location-outline" size={17} color="#E23744" />
-                  <Text style={{ marginLeft: 8, fontWeight: '600', fontSize: 14, color: '#E23744' }}>
-                    Choose Another City or Location
+                  <View
+                    style={{
+                      marginBottom: 12,
+                      height: 64,
+                      width: 64,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 32,
+                      backgroundColor: '#FFEAEF',
+                    }}>
+                    <Ionicons name="location-outline" size={32} color="#E23744" />
+                  </View>
+                  <Text
+                    style={{
+                      marginTop: 4,
+                      textAlign: 'center',
+                      fontSize: 18,
+                      fontWeight: '700',
+                      color: '#0F172A',
+                    }}>
+                    {formattedCityName
+                      ? `No Gyms Found in ${formattedCityName}`
+                      : 'No Gyms Found in This Area'}
                   </Text>
-                </TouchableOpacity>
+                  <Text
+                    style={{
+                      marginTop: 8,
+                      paddingHorizontal: 12,
+                      textAlign: 'center',
+                      fontSize: 13,
+                      lineHeight: 20,
+                      color: '#64748B',
+                    }}>
+                    {formattedCityName
+                      ? `We couldn't find any fitness clubs registered within ${searchRadius} km of ${formattedCityName}. Try expanding your search range up to 20 km or search in another city.`
+                      : `We couldn't find any fitness clubs registered within ${searchRadius} km of this location. Try expanding your search range up to 20 km or search in another city.`}
+                  </Text>
 
-                <TouchableOpacity
-                  onPress={() => {
-                    setCity('');
-                    setSelectedCategory('All');
-                    setSearchRadius(30);
-                    handleClearSearch();
-                    refetch();
-                  }}
-                  activeOpacity={0.85}
-                  style={{
-                    width: '100%',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 9999,
-                    borderWidth: 1,
-                    borderColor: '#E2E8F0',
-                    backgroundColor: '#F8FAFC',
-                    paddingVertical: 14,
-                  }}>
-                  <Ionicons name="globe-outline" size={17} color="#475569" />
-                  <Text style={{ marginLeft: 8, fontWeight: '600', fontSize: 14, color: '#334155' }}>
-                    Explore All Registered Clubs
-                  </Text>
-                </TouchableOpacity>
-              </View>
+                  {/* Action Buttons */}
+                  <View style={{ marginTop: 20, width: '100%', gap: 10 }}>
+                    {searchRadius < 20 && (
+                      <TouchableOpacity
+                        onPress={() => setSearchRadius(20)}
+                        activeOpacity={0.85}
+                        style={{
+                          width: '100%',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 9999,
+                          backgroundColor: '#E23744',
+                          paddingVertical: 14,
+                        }}>
+                        <Ionicons name="expand-outline" size={17} color="#FFF" />
+                        <Text style={{ marginLeft: 8, fontWeight: '700', fontSize: 14, color: '#FFF' }}>
+                          Expand Search to 20 km Radius
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    <TouchableOpacity
+                      onPress={() => setIsLocationModalVisible(true)}
+                      activeOpacity={0.85}
+                      style={{
+                        width: '100%',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: 9999,
+                        borderWidth: 1,
+                        borderColor: 'rgba(226, 55, 68, 0.25)',
+                        backgroundColor: '#FFEAEF',
+                        paddingVertical: 14,
+                      }}>
+                      <Ionicons name="location-outline" size={17} color="#E23744" />
+                      <Text style={{ marginLeft: 8, fontWeight: '600', fontSize: 14, color: '#E23744' }}>
+                        Choose Another City or Location
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => {
+                        setCity('');
+                        setSelectedCategory('All');
+                        setSearchRadius(30);
+                        handleClearSearch();
+                        refetch();
+                      }}
+                      activeOpacity={0.85}
+                      style={{
+                        width: '100%',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: 9999,
+                        borderWidth: 1,
+                        borderColor: '#E2E8F0',
+                        backgroundColor: '#F8FAFC',
+                        paddingVertical: 14,
+                      }}>
+                      <Ionicons name="globe-outline" size={17} color="#475569" />
+                      <Text style={{ marginLeft: 8, fontWeight: '600', fontSize: 14, color: '#334155' }}>
+                        Explore All Registered Clubs
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </View>
-          )}
-        </View>
       </ScrollView>
 
-      {/* Interactive OpenStreetMap Location Selection Modal */}
-      <OpenStreetMapLocationModal
-        visible={isLocationModalVisible}
-        initialCoords={coords}
-        initialCity={city}
-        initialRadius={searchRadius}
-        onClose={() => setIsLocationModalVisible(false)}
-        onConfirm={handleLocationConfirmed}
-      />
+        {/* Interactive OpenStreetMap Location Selection Modal */}
+        <OpenStreetMapLocationModal
+          visible={isLocationModalVisible}
+          initialCoords={coords}
+          initialCity={city}
+          initialRadius={searchRadius}
+          onClose={() => setIsLocationModalVisible(false)}
+          onConfirm={handleLocationConfirmed}
+        />
+
+        {/* Practical Zomato-style Filters & Sorting Sheet */}
+        <GymFiltersSheet
+          visible={isFiltersSheetVisible}
+          filters={filters}
+          allGyms={gyms}
+          searchRadius={searchRadius}
+          selectedCategory={selectedCategory}
+          searchQuery={searchQuery}
+          onClose={() => setIsFiltersSheetVisible(false)}
+          onApply={handleApplyFilters}
+        />
       </SafeAreaView>
     </View>
   );

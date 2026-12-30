@@ -118,7 +118,16 @@ const formatPrice = (amount?: number | string) => {
 
 const capitalize = (text?: string) => {
   if (!text) return '';
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  const clean = text.replace(/_/g, ' ').trim();
+  const lower = clean.toLowerCase();
+  if (lower === 'twelve months' || lower === '12 months' || lower === 'annual') return '12 Months';
+  if (lower === 'six months' || lower === '6 months') return '6 Months';
+  if (lower === 'three months' || lower === '3 months' || lower === 'quarterly') return '3 Months';
+  if (lower === 'one month' || lower === '1 month' || lower === 'monthly') return 'Monthly';
+  return clean
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 };
 
 const handleOpenDirections = (
@@ -523,16 +532,21 @@ export default function ScanScreen() {
               {gymMembership ? (
                 <View className="mb-4 overflow-hidden rounded-3xl border border-slate-100 bg-white p-4 shadow-xs">
                   {/* Card Header */}
-                  <View className="flex-row items-start justify-between">
-                    <View className="flex-row items-center gap-3">
-                      <View className="h-11 w-11 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50">
+                  <View className="flex-row items-start justify-between gap-2">
+                    <View className="flex-1 flex-row items-center gap-3 pr-1">
+                      <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50">
                         <Ionicons name="barbell" size={20} color="#F6163C" />
                       </View>
-                      <View>
-                        <Text className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <View className="flex-1">
+                        <Text
+                          className="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+                          numberOfLines={1}>
                           Gym Membership
                         </Text>
-                        <Text className="font-bold text-base text-slate-900">
+                        <Text
+                          className="font-bold text-base text-slate-900"
+                          numberOfLines={1}
+                          ellipsizeMode="tail">
                           {capitalize(gymMembership.plan)} Plan
                         </Text>
                       </View>
@@ -540,7 +554,7 @@ export default function ScanScreen() {
 
                     {/* Status Badge */}
                     <View
-                      className={`flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border ${gymMembership.membershipStatus === 'active'
+                      className={`shrink-0 flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border ${gymMembership.membershipStatus === 'active'
                         ? 'border-emerald-200 bg-emerald-50'
                         : 'border-slate-200 bg-slate-50'
                         }`}>
@@ -624,16 +638,21 @@ export default function ScanScreen() {
               {outdoorSub ? (
                 <View className="mb-4 overflow-hidden rounded-3xl border border-slate-100 bg-white p-4 shadow-xs">
                   {/* Card Header */}
-                  <View className="flex-row items-start justify-between">
-                    <View className="flex-row items-center gap-3">
-                      <View className="h-11 w-11 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50">
+                  <View className="flex-row items-start justify-between gap-2">
+                    <View className="flex-1 flex-row items-center gap-3 pr-1">
+                      <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50">
                         <Ionicons name="leaf" size={20} color="#059669" />
                       </View>
-                      <View>
-                        <Text className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <View className="flex-1">
+                        <Text
+                          className="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+                          numberOfLines={1}>
                           Outdoor Turf & Park
                         </Text>
-                        <Text className="font-bold text-base text-slate-900">
+                        <Text
+                          className="font-bold text-base text-slate-900"
+                          numberOfLines={1}
+                          ellipsizeMode="tail">
                           {capitalize(outdoorSub.planName)} Pass
                         </Text>
                       </View>
@@ -641,7 +660,7 @@ export default function ScanScreen() {
 
                     {/* Status Badge */}
                     <View
-                      className={`flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border ${outdoorSub.subscriptionStatus === 'active'
+                      className={`shrink-0 flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border ${outdoorSub.subscriptionStatus === 'active'
                         ? 'border-emerald-200 bg-emerald-50'
                         : 'border-slate-200 bg-slate-50'
                         }`}>
@@ -736,9 +755,9 @@ export default function ScanScreen() {
                     key={trialPass.documentId || trialPass.id || String(idx)}
                     className="mb-4 overflow-hidden rounded-3xl border border-rose-100 bg-white p-4 shadow-xs">
                     {/* Card Header */}
-                    <View className="flex-row items-start justify-between">
-                      <View className="flex-row items-center gap-3 flex-1 pr-2">
-                        <View className="h-11 w-11 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50">
+                    <View className="flex-row items-start justify-between gap-2">
+                      <View className="flex-row items-center gap-3 flex-1 pr-1">
+                        <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50">
                           <Ionicons name="ticket" size={20} color="#F6163C" />
                         </View>
                         <View className="flex-1">
@@ -753,14 +772,14 @@ export default function ScanScreen() {
 
                       {/* Status Badge */}
                       {trialPass.trialstatus?.toLowerCase() === 'rescheduled' ? (
-                        <View className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border border-purple-200 bg-purple-50">
+                        <View className="shrink-0 flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border border-purple-200 bg-purple-50">
                           <View className="h-2 w-2 rounded-full bg-purple-500" />
                           <Text className="text-[11px] font-bold uppercase text-purple-700">
                             Rescheduled
                           </Text>
                         </View>
                       ) : (
-                        <View className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border border-blue-200 bg-blue-50">
+                        <View className="shrink-0 flex-row items-center gap-1.5 rounded-full px-2.5 py-1 border border-blue-200 bg-blue-50">
                           <View className="h-2 w-2 rounded-full bg-blue-500" />
                           <Text className="text-[11px] font-bold uppercase text-blue-700">
                             {trialPass.trialstatus || 'Booked'}

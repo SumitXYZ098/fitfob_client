@@ -29,10 +29,26 @@ export const LocationMapPicker = forwardRef<LocationMapPickerHandle, LocationMap
     const webViewRef = useRef<any>(null);
     const mapReadyRef = useRef<boolean>(false);
     const pendingRegionRef = useRef<Region | null>(null);
+    const pendingRadiusRef = useRef<{
+      radiusKm: number;
+      center?: { latitude: number; longitude: number };
+    } | null>(null);
 
     const applyRegion = (region: Region) => {
       if (webViewRef.current && region && region.latitude && region.longitude) {
         const js = `if (window.setCenter) { window.setCenter(${region.latitude}, ${region.longitude}, 17); } true;`;
+        webViewRef.current.injectJavaScript(js);
+      }
+    };
+
+    const applyRadiusCircle = (
+      radiusKm: number,
+      center?: { latitude: number; longitude: number }
+    ) => {
+      if (webViewRef.current) {
+        const latArg = center?.latitude !== undefined ? center.latitude : 'undefined';
+        const lngArg = center?.longitude !== undefined ? center.longitude : 'undefined';
+        const js = `if (window.updateRadiusCircle) { window.updateRadiusCircle(${radiusKm}, ${latArg}, ${lngArg}); } true;`;
         webViewRef.current.injectJavaScript(js);
       }
     };
@@ -57,11 +73,9 @@ export const LocationMapPicker = forwardRef<LocationMapPickerHandle, LocationMap
         }
       },
       setRadiusCircle: (radiusKm: number, center?: { latitude: number; longitude: number }) => {
-        if (webViewRef.current) {
-          const latArg = center?.latitude !== undefined ? center.latitude : 'undefined';
-          const lngArg = center?.longitude !== undefined ? center.longitude : 'undefined';
-          const js = `if (window.updateRadiusCircle) { window.updateRadiusCircle(${radiusKm}, ${latArg}, ${lngArg}); } true;`;
-          webViewRef.current.injectJavaScript(js);
+        pendingRadiusRef.current = { radiusKm, center };
+        if (mapReadyRef.current) {
+          applyRadiusCircle(radiusKm, center);
         }
       },
     }));
@@ -301,7 +315,8 @@ export const LocationMapPicker = forwardRef<LocationMapPickerHandle, LocationMap
                   }).addTo(map);
                 }
 
-                // Update radius without forcibly resetting user zoom
+                isProgrammaticMove = true;
+                map.fitBounds(radiusCircle.getBounds(), { padding: [28, 28], animate: true });
               };
 
               map.on('move', function() {
@@ -330,6 +345,12 @@ export const LocationMapPicker = forwardRef<LocationMapPickerHandle, LocationMap
           mapReadyRef.current = true;
           if (pendingRegionRef.current) {
             applyRegion(pendingRegionRef.current);
+          }
+          if (pendingRadiusRef.current) {
+            applyRadiusCircle(
+              pendingRadiusRef.current.radiusKm,
+              pendingRadiusRef.current.center
+            );
           }
         } else if (data && data.type === 'touchStart') {
           if (onMapTouchStart) onMapTouchStart();

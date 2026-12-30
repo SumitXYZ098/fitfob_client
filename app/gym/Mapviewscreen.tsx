@@ -6,9 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   type ScrollViewInstance,
-  Image,
   useWindowDimensions,
-  Modal,
   Animated,
   PanResponder,
   Easing,
@@ -16,13 +14,19 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
-import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
 import AllGymsMapView, { AllGymsMapViewHandle, MapGymItem } from '@/components/modules/AllGymsMapView';
+import GymFiltersSheet from '@/components/modules/GymFiltersSheet';
 import { useNearbyGyms, useGetFavorites, extractFavoriteIds } from '@/hook/useClient';
+import { useLocationStore } from '@/store/useLocationStore';
 import { getBottomSheetPadding } from '@/utility/safeArea';
-import CategoryPillItem, { CATEGORIES, CategoryOption } from '@/components/CategoryPillItem';
+import {
+  applyGymFilters,
+  countActiveGymFilters,
+  DEFAULT_GYM_FILTERS,
+  GymFilterState,
+} from '@/utility/gymFilters';
+import CategoryPillItem, { CATEGORIES } from '@/components/CategoryPillItem';
 import GymCard, {
   GymCardSkeleton,
   GymItem,
@@ -69,40 +73,31 @@ export default function Mapviewscreen() {
   };
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGymId, setSelectedGymId] = useState<string>('');
-  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [city, setCity] = useState<string>('');
+  const { coords, searchRadius, isLocationSet, setLocation, setSearchRadius, initializeLocation } = useLocationStore();
   const [favorites, setFavorites] = useState<{ [key: string]: boolean }>({});
   const { data: favoritesData, refetch: refetchFavorites } = useGetFavorites();
   const favoriteIds = useMemo(() => extractFavoriteIds(favoritesData), [favoritesData]);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
-  const [sortBy, setSortBy] = useState<'rating' | 'price' | 'all'>('all');
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [filters, setFilters] = useState<GymFilterState>(DEFAULT_GYM_FILTERS);
 
-  // Fetch user location for full map view
   useEffect(() => {
+    initializeLocation();
+  }, [initializeLocation]);
+
+  // Fetch user location for full map view only if location hasn't been set yet
+  useEffect(() => {
+    if (isLocationSet) return;
     let isMounted = true;
     (async () => {
       try {
         const { status } = await Location.getForegroundPermissionsAsync();
         if (status === 'granted') {
-          const loc = await Location.getLastKnownPositionAsync();
-          if (loc && isMounted) {
-            setUserLocation({
-              latitude: loc.coords.latitude,
-              longitude: loc.coords.longitude,
-            });
-          }
           const fresh = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
           if (fresh && isMounted) {
-            setUserLocation({
+            setLocation({
               latitude: fresh.coords.latitude,
               longitude: fresh.coords.longitude,
             });
-            const [geo] = await Location.reverseGeocodeAsync({
-              latitude: fresh.coords.latitude,
-              longitude: fresh.coords.longitude,
-            });
-            if (geo?.city && isMounted) setCity(geo.city);
           }
         }
       } catch (e) {
@@ -112,7 +107,7 @@ export default function Mapviewscreen() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isLocationSet, setLocation]);
 
   // Hook to fetch nearby gyms from backend endpoint: /api/club-owners/search
   const {
@@ -120,8 +115,9 @@ export default function Mapviewscreen() {
     isLoading,
     isPending,
   } = useNearbyGyms({
-    latitude: userLocation?.latitude,
-    longitude: userLocation?.longitude,
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    radius: searchRadius,
   });
 
   const rawGyms: GymItem[] = useMemo(() => {
@@ -137,8 +133,8 @@ export default function Mapviewscreen() {
             ? nearbyData.results
             : [];
 
-    return rawList.map(mapClubOwnerToGym);
-  }, [nearbyData]);
+    return rawList.map((item: any) => mapClubOwnerToGym(item, coords));
+  }, [nearbyData, coords]);
 
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const mapRef = useRef<AllGymsMapViewHandle>(null);
@@ -222,42 +218,30 @@ export default function Mapviewscreen() {
     })
   ).current;
 
+  const activeFilterCount = useMemo(() => countActiveGymFilters(filters), [filters]);
+  const effectiveRadius = filters.maxDistanceKm ?? searchRadius;
+
+  const handleApplyFilters = (nextFilters: GymFilterState) => {
+    setFilters(nextFilters);
+    if (nextFilters.maxDistanceKm !== null && nextFilters.maxDistanceKm > searchRadius) {
+      setSearchRadius(nextFilters.maxDistanceKm);
+    }
+  };
+
   // Filter and sort gyms
   const filteredGyms = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return rawGyms
-      .filter((gym) => {
-        const matchesCategory =
-          selectedCategory === 'All' || gymMatchesCategory(gym, selectedCategory);
-        const matchesSearch =
-          !q ||
-          gym.title.toLowerCase().includes(q) ||
-          gym.amenities.some((a) => a.toLowerCase().includes(q)) ||
-          (gym.address && gym.address.toLowerCase().includes(q)) ||
-          (gym.city && gym.city.toLowerCase().includes(q));
-        const matchesOpen = !onlyOpen || gym.isOpen;
-        return matchesCategory && matchesSearch && matchesOpen;
-      })
-      .sort((a, b) => {
-        if (q) {
-          const aName = (a.title || '').toLowerCase();
-          const bName = (b.title || '').toLowerCase();
-          const aStarts = aName.startsWith(q);
-          const bStarts = bName.startsWith(q);
-          if (aStarts && !bStarts) return -1;
-          if (!aStarts && bStarts) return 1;
-        }
-        if (sortBy === 'rating') {
-          return parseFloat(b.rating) - parseFloat(a.rating);
-        }
-        if (sortBy === 'price') {
-          const priceA = parseInt(a.price.replace(/[^\d]/g, ''), 10) || 0;
-          const priceB = parseInt(b.price.replace(/[^\d]/g, ''), 10) || 0;
-          return priceA - priceB;
-        }
-        return 0;
-      });
-  }, [rawGyms, selectedCategory, searchQuery, onlyOpen, sortBy]);
+    const base = applyGymFilters({
+      gyms: rawGyms,
+      filters,
+      searchRadius: effectiveRadius,
+      selectedCategory: 'All',
+      searchQuery,
+    });
+    if (!selectedCategory || selectedCategory === 'All') {
+      return base;
+    }
+    return base.filter((gym) => gymMatchesCategory(gym, selectedCategory));
+  }, [rawGyms, filters, effectiveRadius, selectedCategory, searchQuery]);
 
   // Keep selected gym updated when list changes
   useEffect(() => {
@@ -272,21 +256,24 @@ export default function Mapviewscreen() {
     return filteredGyms.find((g) => g.id === selectedGymId) || filteredGyms[0] || null;
   }, [filteredGyms, selectedGymId]);
 
-  // Gyms mapped for AllGymsMapView with title, category, price, coordinates
+  // Gyms mapped for AllGymsMapView with title, category, price, distance, coordinates
   const mapGyms: MapGymItem[] = useMemo(() => {
     if (isLoading || (isPending && !nearbyData)) {
       return [];
     }
-    return filteredGyms.map((g) => ({
-      id: g.id,
-      title: g.title,
-      rating: g.rating,
-      price: g.price,
-      category: g.category || 'Gym',
-      isOpen: g.isOpen,
-      image: g.images && g.images.length > 0 ? g.images[0] : '',
-      coordinate: g.coordinate,
-    }));
+    return filteredGyms
+      .filter((g) => Boolean(g.coordinate))
+      .map((g) => ({
+        id: g.id,
+        title: g.title,
+        rating: g.rating,
+        price: g.price,
+        category: g.category || 'Gym',
+        distance: g.distance,
+        isOpen: g.isOpen,
+        image: g.images && g.images.length > 0 ? g.images[0] : '',
+        coordinate: g.coordinate,
+      }));
   }, [filteredGyms, isLoading, isPending, nearbyData]);
 
   // Reorder so that the selected gym on the map always comes to the very top of the list
@@ -337,7 +324,7 @@ export default function Mapviewscreen() {
         {/* Filter Button */}
         <TouchableOpacity
           onPress={() => setIsFilterModalVisible(true)}
-          className={`ml-2 h-11 w-11 items-center justify-center rounded-full shadow-sm ${sortBy !== 'all' || onlyOpen ? 'border border-[#E23744] bg-[#FFEAEF]' : 'bg-[#FFEAEF]'
+          className={`ml-2 h-11 w-11 items-center justify-center rounded-full shadow-sm ${activeFilterCount > 0 ? 'border border-[#E23744] bg-[#FFEAEF]' : 'bg-[#FFEAEF]'
             }`}
           activeOpacity={0.8}>
           <Ionicons name="options-outline" size={20} color="#E23744" />
@@ -350,7 +337,7 @@ export default function Mapviewscreen() {
           ref={mapRef}
           gyms={mapGyms}
           selectedGymId={selectedGymId}
-          userLocation={userLocation}
+          userLocation={coords}
           onSelectGym={(gymId) => {
             setSelectedGymId(gymId);
             if (sheetState === 'minimized') {
@@ -450,8 +437,14 @@ export default function Mapviewscreen() {
               <GymCardSkeleton />
             </View>
           ) : displayGyms.length === 0 ? (
-            <View className="items-center justify-center py-12">
-            <GymCardSkeleton />
+            <View className="items-center justify-center py-12 px-6">
+              <Ionicons name="location-outline" size={34} color="#E23744" />
+              <Text className="mt-2 text-center font-bold text-base text-darkText">
+                No gyms found within {searchRadius} km
+              </Text>
+              <Text className="mt-1 text-center font-regular text-xs text-secondaryText">
+                Try changing filters or expanding your search radius on the Home screen.
+              </Text>
             </View>
           ) : (
             displayGyms.map((gym) => {
@@ -498,83 +491,17 @@ export default function Mapviewscreen() {
         </TouchableOpacity>
       )}
 
-      {/* 5. Filter Modal */}
-      <Modal
+      {/* 5. Practical Filters & Sorting Sheet */}
+      <GymFiltersSheet
         visible={isFilterModalVisible}
-        transparent
-        statusBarTranslucent
-        navigationBarTranslucent
-        animationType="slide"
-        onRequestClose={() => setIsFilterModalVisible(false)}>
-        <View className="flex-1 justify-end bg-black/50">
-          <View
-            style={{ paddingBottom: getBottomSheetPadding(insets.bottom) }}
-            className="rounded-t-3xl bg-white p-5">
-            <View className="mb-4 flex-row items-center justify-between">
-              <Text className="font-bold text-xl text-darkText">Filter & Sort</Text>
-              <TouchableOpacity onPress={() => setIsFilterModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Sort Options */}
-            <Text className="mb-2 font-semibold text-sm text-gray-500">SORT BY</Text>
-            <View className="mb-4 flex-row space-x-2">
-              {[
-                { label: 'Default', value: 'all' },
-                { label: 'Highest Rated', value: 'rating' },
-                { label: 'Price: Low to High', value: 'price' },
-              ].map((opt) => (
-                <TouchableOpacity
-                  key={opt.value}
-                  onPress={() => setSortBy(opt.value as any)}
-                  className={`mr-2 rounded-full border px-4 py-2 ${sortBy === opt.value
-                    ? 'border-[#E23744] bg-[#FFEAEF]'
-                    : 'border-gray-200 bg-white'
-                    }`}>
-                  <Text
-                    className={`font-semibold text-xs ${sortBy === opt.value ? 'text-[#E23744]' : 'text-gray-700'
-                      }`}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Status Options */}
-            <Text className="mb-2 font-semibold text-sm text-gray-500">STATUS</Text>
-            <TouchableOpacity
-              onPress={() => setOnlyOpen((prev) => !prev)}
-              className={`mb-6 flex-row items-center rounded-xl border p-3 ${onlyOpen ? 'border-[#E23744] bg-[#FFEAEF]' : 'border-gray-200 bg-white'
-                }`}>
-              <Ionicons
-                name={onlyOpen ? 'checkbox' : 'square-outline'}
-                size={20}
-                color={onlyOpen ? '#E23744' : '#6B7280'}
-              />
-              <Text className="ml-2 font-medium text-sm text-darkText">Only show gyms open now</Text>
-            </TouchableOpacity>
-
-            {/* Actions */}
-            <View className="flex-row items-center space-x-3">
-              <TouchableOpacity
-                onPress={() => {
-                  setSortBy('all');
-                  setOnlyOpen(false);
-                  setIsFilterModalVisible(false);
-                }}
-                className="mr-3 flex-1 items-center rounded-full border border-gray-300 py-3">
-                <Text className="font-semibold text-base text-gray-700">Reset</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setIsFilterModalVisible(false)}
-                className="flex-1 items-center rounded-full bg-[#E23744] py-3">
-                <Text className="font-semibold text-base text-white">Apply</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        filters={filters}
+        allGyms={rawGyms}
+        searchRadius={searchRadius}
+        selectedCategory={selectedCategory}
+        searchQuery={searchQuery}
+        onClose={() => setIsFilterModalVisible(false)}
+        onApply={handleApplyFilters}
+      />
     </SafeAreaView>
   );
 }

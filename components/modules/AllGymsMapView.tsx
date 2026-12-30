@@ -8,6 +8,7 @@ export interface MapGymItem {
   rating: string;
   price: string;
   category?: string;
+  distance?: string;
   isOpen: boolean;
   image: string;
   coordinate?: { latitude: number; longitude: number };
@@ -406,7 +407,8 @@ export const AllGymsMapView = forwardRef<AllGymsMapViewHandle, AllGymsMapViewPro
                   var popupHtml = '<div style="text-align: center; min-width: 170px; max-width: 220px; padding: 2px;">' +
                     (gym.image ? '<img src="' + gym.image + '" style="width: 100%; height: 95px; border-radius: 10px; object-fit: cover; margin-bottom: 6px;" />' : '') +
                     '<div style="font-size: 13px; font-weight: 800; color: #0F172A; line-height: 1.2;">' + gym.title + '</div>' +
-                    '<div style="font-size: 11px; font-weight: 700; color: #E23744; margin-top: 3px;">' + (gym.price || '') + ' • ' + (gym.category || 'Gym') + '</div>' +
+                    (gym.distance ? '<div style="font-size: 11px; font-weight: 700; color: #0F172A; margin-top: 3px;">&#x1F4CD; ' + gym.distance + ' away</div>' : '') +
+                    '<div style="font-size: 11px; font-weight: 700; color: #E23744; margin-top: 2px;">' + (gym.price || '') + ' • ' + (gym.category || 'Gym') + '</div>' +
                     '<button class="btn-action-gym" onclick="openGymDetail(\\'' + gym.id + '\\')">View Details & Book &rarr;</button>' +
                   '</div>';
 

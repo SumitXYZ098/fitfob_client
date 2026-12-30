@@ -360,7 +360,7 @@ export default function MembershipScreen() {
                       {/* Header */}
                       <View className="flex-row items-start justify-between">
                         <View className="flex-1 pr-3">
-                          <View className="flex-row items-center gap-2">
+                          <View className="shrink-0 flex-row items-center gap-2">
                             <Text className="font-bold text-[17px] text-slate-800 tracking-tight">
                               {sub.clubName || 'Club Membership'}
                             </Text>
@@ -498,7 +498,7 @@ export default function MembershipScreen() {
                           </Text>
                         </View>
 
-                        <View className="flex-row items-center gap-2">
+                        <View className="shrink-0 flex-row items-center gap-2">
                           {isPaused ? (
                             <View className="rounded-full bg-amber-100 px-2.5 py-0.5 border border-amber-200">
                               <Text className="font-bold text-[10px] text-amber-800">
