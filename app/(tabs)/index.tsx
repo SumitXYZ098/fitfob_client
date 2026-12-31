@@ -26,7 +26,7 @@ import OpenStreetMapLocationModal, {
   SelectedLocationData,
 } from '@/components/modules/OpenStreetMapLocationModal';
 import GymQuickFilterBar from '@/components/modules/GymQuickFilterBar';
-import GymFiltersSheet from '@/components/modules/GymFiltersSheet';
+import GymFiltersSheet, { FilterTabId } from '@/components/modules/GymFiltersSheet';
 import { useNearbyGyms, useGetFavorites, extractFavoriteIds } from '@/hook/useClient';
 import { useLocationStore } from '@/store/useLocationStore';
 import {
@@ -35,6 +35,7 @@ import {
   DEFAULT_GYM_FILTERS,
   getSortLabel,
   GymFilterState,
+  serializeTimeSlots,
 } from '@/utility/gymFilters';
 import GymCard, {
   GymCardSkeleton,
@@ -68,6 +69,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [filters, setFilters] = useState<GymFilterState>(DEFAULT_GYM_FILTERS);
   const [isFiltersSheetVisible, setIsFiltersSheetVisible] = useState(false);
+  const [filterInitialTab, setFilterInitialTab] = useState<FilterTabId>('timing');
 
 
   const { data: favoritesData } = useGetFavorites();
@@ -180,6 +182,11 @@ export default function HomeScreen() {
     }
   }, [isLocationSet, detectLocation]);
 
+  const activeTimeSlot = useMemo(
+    () => serializeTimeSlots(filters.timeSlots),
+    [filters.timeSlots]
+  );
+
   // Hook to fetch nearby gyms from backend endpoint: /api/club-owners/search
   const {
     data: nearbyData,
@@ -190,6 +197,7 @@ export default function HomeScreen() {
     latitude: coords.latitude,
     longitude: coords.longitude,
     radius: searchRadius,
+    timeSlot: activeTimeSlot,
   });
 
   const handleSearchSubmit = () => {
@@ -441,7 +449,10 @@ export default function HomeScreen() {
         <GymQuickFilterBar
           filters={filters}
           onChangeFilters={handleApplyFilters}
-          onOpenSheet={() => setIsFiltersSheetVisible(true)}
+          onOpenSheet={(tab) => {
+            setFilterInitialTab(tab || 'timing');
+            setIsFiltersSheetVisible(true);
+          }}
           containerStyle={{ marginTop: 4, marginBottom: 2 }}
         />
 
@@ -494,29 +505,41 @@ export default function HomeScreen() {
                   <Text className="mt-1 text-center font-bold text-lg text-darkText">
                     {searchQuery.trim()
                       ? `No Clubs Matching "${searchQuery.trim()}"`
-                      : activeFilterCount > 0
-                        ? 'No Gyms Match Your Filters'
-                        : `No ${selectedCategory !== 'All' ? selectedCategory : 'Results'} Found`}
+                      : filters.timeSlots.length > 0
+                        ? 'No gyms open in the selected timing slot'
+                        : activeFilterCount > 0
+                          ? 'No Gyms Match Your Filters'
+                          : `No ${selectedCategory !== 'All' ? selectedCategory : 'Results'} Found`}
                   </Text>
                   <Text className="mt-1 px-4 text-center font-regular text-xs text-secondaryText leading-5">
                     {searchQuery.trim()
                       ? `We couldn't find any club matching "${searchQuery.trim()}". Try searching with another club name.`
-                      : activeFilterCount > 0
-                        ? 'Try loosening your distance, budget, or amenity filters to see more nearby clubs.'
-                        : `We couldn't find any ${selectedCategory !== 'All' ? selectedCategory.toLowerCase() : ''} options. Try exploring other categories or view all clubs.`}
+                      : filters.timeSlots.length > 0
+                        ? 'Try selecting a different timing slot or clear the filter to load all nearby gyms.'
+                        : activeFilterCount > 0
+                          ? 'Try loosening your distance, budget, or amenity filters to see more nearby clubs.'
+                          : `We couldn't find any ${selectedCategory !== 'All' ? selectedCategory.toLowerCase() : ''} options. Try exploring other categories or view all clubs.`}
                   </Text>
                   <TouchableOpacity
                     onPress={() => {
-                      setSelectedCategory('All');
-                      setFilters(DEFAULT_GYM_FILTERS);
-                      handleClearSearch();
-                      setCategoryAnimTrigger({ id: 'All', time: Date.now() });
+                      if (filters.timeSlots.length > 0 && gyms.length === 0) {
+                        setFilters((prev) => ({ ...prev, timeSlots: [] }));
+                      } else {
+                        setSelectedCategory('All');
+                        setFilters(DEFAULT_GYM_FILTERS);
+                        handleClearSearch();
+                        setCategoryAnimTrigger({ id: 'All', time: Date.now() });
+                      }
                     }}
                     activeOpacity={0.85}
                     className="mt-4 flex-row items-center rounded-full bg-[#E23744] px-5 py-2.5 shadow-sm">
                     <Ionicons name="refresh" size={15} color="#FFF" />
                     <Text className="ml-1.5 font-semibold text-xs text-white">
-                      {activeFilterCount > 0 ? 'Clear Filters & Show All' : 'Show All Gyms'}
+                      {filters.timeSlots.length > 0
+                        ? 'Clear Filter'
+                        : activeFilterCount > 0
+                          ? 'Clear Filters & Show All'
+                          : 'Show All Gyms'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -666,6 +689,7 @@ export default function HomeScreen() {
           searchRadius={searchRadius}
           selectedCategory={selectedCategory}
           searchQuery={searchQuery}
+          initialTab={filterInitialTab}
           onClose={() => setIsFiltersSheetVisible(false)}
           onApply={handleApplyFilters}
         />

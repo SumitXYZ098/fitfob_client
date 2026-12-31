@@ -2,9 +2,11 @@ import { GymItem, gymMatchesCategory, getHolidayInfo } from '@/components/GymCar
 import { sortGymsByNearest } from '@/utility/distance';
 
 export type GymSortOption = 'nearest' | 'price_low' | 'price_high' | 'rating_high';
+export type GymTimeSlot = 'morning' | 'afternoon' | 'evening';
 
 export interface GymFilterState {
   sortBy: GymSortOption;
+  timeSlots: GymTimeSlot[];
   maxDistanceKm: number | null;
   maxPrice: number | null;
   minRating: number | null;
@@ -15,6 +17,7 @@ export interface GymFilterState {
 
 export const DEFAULT_GYM_FILTERS: GymFilterState = {
   sortBy: 'nearest',
+  timeSlots: [],
   maxDistanceKm: null,
   maxPrice: null,
   minRating: null,
@@ -22,6 +25,20 @@ export const DEFAULT_GYM_FILTERS: GymFilterState = {
   onlyOpen: false,
   onlyVerified: false,
 };
+
+export const TIME_SLOT_OPTIONS: { value: GymTimeSlot; label: string }[] = [
+  { value: 'morning', label: 'Morning' },
+  { value: 'afternoon', label: 'Afternoon' },
+  { value: 'evening', label: 'Evening' },
+];
+
+/**
+ * Serialize selected timing slots into comma-separated query param (or undefined when empty).
+ */
+export function serializeTimeSlots(timeSlots: GymTimeSlot[]): string | undefined {
+  if (!timeSlots || timeSlots.length === 0) return undefined;
+  return timeSlots.join(',');
+}
 
 export const SORT_OPTIONS: { value: GymSortOption; label: string }[] = [
   { value: 'nearest', label: 'Nearest First' },
@@ -119,6 +136,7 @@ export function countActiveGymFilters(filters: GymFilterState): number {
   if (filters.onlyOpen) count += 1;
   if (filters.onlyVerified) count += 1;
   count += filters.amenities.length;
+  count += filters.timeSlots.length;
   return count;
 }
 

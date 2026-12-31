@@ -25,6 +25,7 @@ import {
   countActiveGymFilters,
   DEFAULT_GYM_FILTERS,
   GymFilterState,
+  serializeTimeSlots,
 } from '@/utility/gymFilters';
 import CategoryPillItem, { CATEGORIES } from '@/components/CategoryPillItem';
 import GymCard, {
@@ -109,6 +110,11 @@ export default function Mapviewscreen() {
     };
   }, [isLocationSet, setLocation]);
 
+  const activeTimeSlot = useMemo(
+    () => serializeTimeSlots(filters.timeSlots),
+    [filters.timeSlots]
+  );
+
   // Hook to fetch nearby gyms from backend endpoint: /api/club-owners/search
   const {
     data: nearbyData,
@@ -118,6 +124,7 @@ export default function Mapviewscreen() {
     latitude: coords.latitude,
     longitude: coords.longitude,
     radius: searchRadius,
+    timeSlot: activeTimeSlot,
   });
 
   const rawGyms: GymItem[] = useMemo(() => {
@@ -324,10 +331,36 @@ export default function Mapviewscreen() {
         {/* Filter Button */}
         <TouchableOpacity
           onPress={() => setIsFilterModalVisible(true)}
-          className={`ml-2 h-11 w-11 items-center justify-center rounded-full shadow-sm ${activeFilterCount > 0 ? 'border border-[#E23744] bg-[#FFEAEF]' : 'bg-[#FFEAEF]'
+          className={`relative ml-2 h-11 w-11 items-center justify-center rounded-full shadow-sm ${activeFilterCount > 0 ? 'border border-[#E23744] bg-[#FFEAEF]' : 'bg-[#FFEAEF]'
             }`}
           activeOpacity={0.8}>
           <Ionicons name="options-outline" size={20} color="#E23744" />
+          {activeFilterCount > 0 && (
+            <View
+              style={{
+                position: 'absolute',
+                top: -3,
+                right: -3,
+                minWidth: 18,
+                height: 18,
+                borderRadius: 9,
+                paddingHorizontal: 4,
+                backgroundColor: '#E23744',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  fontSize: 10,
+                  lineHeight: 12,
+                  fontWeight: '700',
+                  color: '#FFFFFF',
+                  includeFontPadding: false,
+                }}>
+                {activeFilterCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -440,11 +473,29 @@ export default function Mapviewscreen() {
             <View className="items-center justify-center py-12 px-6">
               <Ionicons name="location-outline" size={34} color="#E23744" />
               <Text className="mt-2 text-center font-bold text-base text-darkText">
-                No gyms found within {searchRadius} km
+                {filters.timeSlots.length > 0
+                  ? 'No gyms open in the selected timing slot'
+                  : `No gyms found within ${searchRadius} km`}
               </Text>
               <Text className="mt-1 text-center font-regular text-xs text-secondaryText">
-                Try changing filters or expanding your search radius on the Home screen.
+                {filters.timeSlots.length > 0
+                  ? 'Try selecting a different timing slot or clear the filter to view all nearby gyms.'
+                  : 'Try changing filters or expanding your search radius on the Home screen.'}
               </Text>
+              {filters.timeSlots.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (rawGyms.length === 0) {
+                      setFilters((prev) => ({ ...prev, timeSlots: [] }));
+                    } else {
+                      setFilters(DEFAULT_GYM_FILTERS);
+                    }
+                  }}
+                  activeOpacity={0.85}
+                  className="mt-4 rounded-full bg-[#E23744] px-5 py-2">
+                  <Text className="font-semibold text-xs text-white">Clear Filter</Text>
+                </TouchableOpacity>
+              )}
             </View>
           ) : (
             displayGyms.map((gym) => {

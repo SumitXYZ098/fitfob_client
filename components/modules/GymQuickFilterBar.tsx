@@ -5,12 +5,14 @@ import * as Haptics from 'expo-haptics';
 import {
   countActiveGymFilters,
   GymFilterState,
+  TIME_SLOT_OPTIONS,
 } from '@/utility/gymFilters';
+import type { FilterTabId } from '@/components/modules/GymFiltersSheet';
 
 interface GymQuickFilterBarProps {
   filters: GymFilterState;
   onChangeFilters: (next: GymFilterState) => void;
-  onOpenSheet: () => void;
+  onOpenSheet: (tab?: FilterTabId) => void;
   containerStyle?: object;
   compact?: boolean;
 }
@@ -46,6 +48,15 @@ export default function GymQuickFilterBar({
   const isRated4Plus = filters.minRating === 4.0;
   const hasParking = filters.amenities.includes('Parking');
   const hasAc = filters.amenities.includes('AC');
+  const hasTimingFilter = filters.timeSlots.length > 0;
+  const timingSummaryLabel = hasTimingFilter
+    ? filters.timeSlots
+        .map(
+          (slot) =>
+            TIME_SLOT_OPTIONS.find((opt) => opt.value === slot)?.label || slot
+        )
+        .join(', ')
+    : 'Timing';
 
   const quickChips: {
     key: string;
@@ -206,6 +217,57 @@ export default function GymQuickFilterBar({
             style={{ marginLeft: 3 }}
           />
         </TouchableOpacity>
+
+        {/* Filter by Timing Indicator / Trigger Pill */}
+        <View
+          className={`mr-2 flex-row items-center rounded-xl border ${
+            hasTimingFilter
+              ? 'border-[#E23744] bg-[#FFEAEF]'
+              : 'border-[#E2E8F0] bg-white'
+          }`}
+          style={[chipPadding, chipShadow]}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              onOpenSheet('timing');
+            }}
+            className="flex-row items-center">
+            <Ionicons
+              name="sunny-outline"
+              size={13}
+              color={hasTimingFilter ? '#E23744' : '#64748B'}
+            />
+            <Text
+              className={`ml-1.5 font-semibold text-xs ${
+                hasTimingFilter ? 'text-[#E23744]' : 'text-[#1E293B]'
+              }`}>
+              {timingSummaryLabel}
+            </Text>
+            {!hasTimingFilter && (
+              <Ionicons
+                name="chevron-down"
+                size={12}
+                color="#475569"
+                style={{ marginLeft: 3 }}
+              />
+            )}
+          </TouchableOpacity>
+          {hasTimingFilter && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+              onPress={() =>
+                toggleWithHaptic(() => ({
+                  ...filters,
+                  timeSlots: [],
+                }))
+              }
+              style={{ marginLeft: 5 }}>
+              <Ionicons name="close-circle" size={14} color="#E23744" />
+            </TouchableOpacity>
+          )}
+        </View>
 
         {/* Quick 1-Tap Filter Chips */}
         {quickChips.map((chip) => (

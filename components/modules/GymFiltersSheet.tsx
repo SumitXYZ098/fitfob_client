@@ -21,17 +21,27 @@ import {
   DEFAULT_GYM_FILTERS,
   DISTANCE_FILTER_OPTIONS,
   GymFilterState,
+  GymTimeSlot,
   RATING_FILTER_OPTIONS,
   SORT_OPTIONS,
+  TIME_SLOT_OPTIONS,
 } from '@/utility/gymFilters';
 
-type FilterTabId = 'sort' | 'distance' | 'budget' | 'rating' | 'amenities' | 'trust';
+export type FilterTabId =
+  | 'timing'
+  | 'sort'
+  | 'distance'
+  | 'budget'
+  | 'rating'
+  | 'amenities'
+  | 'trust';
 
 const FILTER_TABS: {
   id: FilterTabId;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
+  { id: 'timing', label: 'Timing', icon: 'sunny-outline' },
   { id: 'sort', label: 'Sort By', icon: 'swap-vertical-outline' },
   { id: 'distance', label: 'Distance', icon: 'navigate-outline' },
   { id: 'budget', label: 'Budget', icon: 'pricetag-outline' },
@@ -47,6 +57,7 @@ interface GymFiltersSheetProps {
   searchRadius: number;
   selectedCategory?: string;
   searchQuery?: string;
+  initialTab?: FilterTabId;
   onClose: () => void;
   onApply: (nextFilters: GymFilterState) => void;
 }
@@ -65,6 +76,7 @@ function GymFiltersSheetContent({
   searchRadius,
   selectedCategory = 'All',
   searchQuery = '',
+  initialTab = 'timing',
   onClose,
   onApply,
 }: GymFiltersSheetProps) {
@@ -72,6 +84,7 @@ function GymFiltersSheetContent({
   const { height: screenHeight } = useWindowDimensions();
   const rightScrollRef = useRef<ScrollViewInstance>(null);
   const sectionOffsetsRef = useRef<Record<FilterTabId, number>>({
+    timing: 0,
     sort: 0,
     distance: 0,
     budget: 0,
@@ -80,10 +93,12 @@ function GymFiltersSheetContent({
     trust: 0,
   });
 
-  const [activeTab, setActiveTab] = useState<FilterTabId>('sort');
+  const [activeTab, setActiveTab] = useState<FilterTabId>(initialTab);
   const [draft, setDraft] = useState<GymFilterState>(filters);
 
   const draftActiveCount = countActiveGymFilters(draft);
+  const timingSelectionChanged =
+    draft.timeSlots.join(',') !== filters.timeSlots.join(',');
 
   const previewMatches = useMemo(() => {
     const effectiveRadius =
@@ -102,6 +117,19 @@ function GymFiltersSheetContent({
     Haptics.selectionAsync().catch(() => {});
     const y = sectionOffsetsRef.current[tabId] ?? 0;
     rightScrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+  };
+
+  const toggleTimeSlot = (slot: GymTimeSlot) => {
+    Haptics.selectionAsync().catch(() => {});
+    setDraft((prev) => {
+      const exists = prev.timeSlots.includes(slot);
+      return {
+        ...prev,
+        timeSlots: exists
+          ? prev.timeSlots.filter((s) => s !== slot)
+          : [...prev.timeSlots, slot],
+      };
+    });
   };
 
   const toggleAmenity = (amenityId: string) => {
@@ -175,17 +203,26 @@ function GymFiltersSheetContent({
               )}
             </View>
 
-            <TouchableOpacity
-              onPress={handleClearAll}
-              disabled={draftActiveCount === 0}
-              activeOpacity={0.7}>
-              <Text
-                className={`font-semibold text-sm ${
-                  draftActiveCount > 0 ? 'text-[#E23744]' : 'text-slate-300'
-                }`}>
-                Clear all
-              </Text>
-            </TouchableOpacity>
+            <View className="flex-row items-center gap-3">
+              <TouchableOpacity
+                onPress={handleClearAll}
+                disabled={draftActiveCount === 0}
+                activeOpacity={0.7}>
+                <Text
+                  className={`font-semibold text-sm ${
+                    draftActiveCount > 0 ? 'text-[#E23744]' : 'text-slate-300'
+                  }`}>
+                  Clear
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={onClose}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                className="h-8 w-8 items-center justify-center rounded-full bg-slate-100">
+                <Ionicons name="close" size={18} color="#475569" />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* 2-Column Body (Left Rail + Right Options Pane) */}
@@ -243,6 +280,65 @@ function GymFiltersSheetContent({
               showsVerticalScrollIndicator={false}
               className="flex-1 bg-[#F8FAFC]"
               contentContainerStyle={{ padding: 12, paddingBottom: 24 }}>
+              {/* 0. Filter by Timing */}
+              <View
+                onLayout={(e) => {
+                  sectionOffsetsRef.current.timing = e.nativeEvent.layout.y;
+                  if (initialTab === 'timing' && activeTab === 'timing') {
+                    rightScrollRef.current?.scrollTo({ y: 0, animated: false });
+                  }
+                }}
+                className="mb-3 rounded-2xl border border-slate-100 bg-white p-3.5">
+                <View className="mb-1 flex-row items-center justify-between">
+                  <Text className="font-bold text-sm text-[#0F172A]">
+                    Filter by Timing
+                  </Text>
+                  {draft.timeSlots.length > 0 && (
+                    <View className="rounded-full bg-[#FFEAEF] px-2 py-0.5">
+                      <Text className="font-bold text-[10px] text-[#E23744]">
+                        {draft.timeSlots.length} selected
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text className="mb-2.5 font-regular text-[11px] text-slate-400">
+                  Select one or more preferred slots
+                </Text>
+                <View className="flex-row flex-wrap">
+                  {TIME_SLOT_OPTIONS.map((slot) => {
+                    const selected = draft.timeSlots.includes(slot.value);
+                    return (
+                      <TouchableOpacity
+                        key={slot.value}
+                        activeOpacity={0.8}
+                        onPress={() => toggleTimeSlot(slot.value)}
+                        className={`mb-2 mr-2 flex-row items-center rounded-full border px-3.5 py-2 ${
+                          selected
+                            ? 'border-[#E23744] bg-[#FFEAEF]'
+                            : 'border-slate-200 bg-white'
+                        }`}>
+                        <Text
+                          className={`text-xs ${
+                            selected
+                              ? 'font-bold text-[#E23744]'
+                              : 'font-medium text-slate-700'
+                          }`}>
+                          {slot.label}
+                        </Text>
+                        {selected && (
+                          <Ionicons
+                            name="checkmark"
+                            size={13}
+                            color="#E23744"
+                            style={{ marginLeft: 4 }}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
               {/* 1. Sort By */}
               <View
                 onLayout={(e) => {
@@ -529,9 +625,14 @@ function GymFiltersSheetContent({
             className="flex-row items-center border-t border-slate-100 bg-white px-5 pt-3">
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={onClose}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setDraft(DEFAULT_GYM_FILTERS);
+                onApply(DEFAULT_GYM_FILTERS);
+                onClose();
+              }}
               className="mr-3 flex-1 items-center justify-center rounded-2xl border border-slate-200 py-3.5">
-              <Text className="font-bold text-sm text-[#0F172A]">Close</Text>
+              <Text className="font-bold text-sm text-[#0F172A]">Reset</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -543,9 +644,11 @@ function GymFiltersSheetContent({
               }}
               className="flex-[1.5] items-center justify-center rounded-2xl bg-[#E23744] py-3.5 shadow-sm">
               <Text className="font-bold text-sm text-white">
-                {previewMatches.length === 1
-                  ? 'Show 1 gym'
-                  : `Show ${previewMatches.length} gyms`}
+                {timingSelectionChanged || draft.timeSlots.length > 0
+                  ? 'Apply Filter'
+                  : previewMatches.length === 1
+                    ? 'Apply Filter (1 gym)'
+                    : `Apply Filter (${previewMatches.length})`}
               </Text>
             </TouchableOpacity>
           </View>

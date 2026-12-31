@@ -272,6 +272,7 @@ export const searchNearbyGyms = async (params: {
   longitude?: number | string;
   query?: string;
   radius?: number | string;
+  timeSlot?: string | string[];
 }) => {
   try {
     const queryParts: string[] = [];
@@ -295,6 +296,21 @@ export const searchNearbyGyms = async (params: {
 
     if (params.query && params.query.trim()) {
       queryParts.push(`search=${encodeURIComponent(params.query.trim())}`);
+    }
+
+    const timeSlotTokens = Array.isArray(params.timeSlot)
+      ? params.timeSlot.map((slot) => String(slot).trim()).filter(Boolean)
+      : typeof params.timeSlot === 'string'
+        ? params.timeSlot
+            .split(',')
+            .map((slot) => slot.trim())
+            .filter(Boolean)
+        : [];
+
+    if (timeSlotTokens.length > 0) {
+      queryParts.push(
+        `timeSlot=${timeSlotTokens.map((slot) => encodeURIComponent(slot)).join(',')}`
+      );
     }
 
     const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';

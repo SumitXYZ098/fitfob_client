@@ -131,69 +131,110 @@ export interface ClubMembershipPlan {
 // Kept for backward compatibility with external imports (empty record - no dummy data)
 export const GYM_DETAILS: Record<string, any> = {};
 
+const WEEKDAYS_ORDER = [
+  { key: 'monday', shortLabel: 'Mon', label: 'Monday' },
+  { key: 'tuesday', shortLabel: 'Tue', label: 'Tuesday' },
+  { key: 'wednesday', shortLabel: 'Wed', label: 'Wednesday' },
+  { key: 'thursday', shortLabel: 'Thu', label: 'Thursday' },
+  { key: 'friday', shortLabel: 'Fri', label: 'Friday' },
+  { key: 'saturday', shortLabel: 'Sat', label: 'Saturday' },
+  { key: 'sunday', shortLabel: 'Sun', label: 'Sunday' },
+] as const;
+
+interface WeekdayScheduleRow {
+  key: string;
+  shortLabel: string;
+  label: string;
+  timing: string;
+  isClosed: boolean;
+}
+
+function formatTime12Hour(t?: string): string {
+  if (!t || typeof t !== 'string') return '';
+  const trimmed = t.trim();
+  if (!trimmed) return '';
+  if (/(am|pm)/i.test(trimmed)) return trimmed;
+
+  const parts = trimmed.split(':');
+  if (parts.length < 2) return trimmed;
+  let h = parseInt(parts[0], 10);
+  const m = parts[1].slice(0, 2).padStart(2, '0');
+  if (isNaN(h)) return trimmed;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  const hStr = h < 10 ? `0${h}` : `${h}`;
+  return `${hStr}:${m} ${ampm}`;
+}
+
+function formatDayScheduleEntry(dayValue: any): string {
+  if (
+    !dayValue ||
+    dayValue === 'closed' ||
+    (typeof dayValue === 'string' && dayValue.trim().toLowerCase() === 'closed')
+  ) {
+    return 'Closed';
+  }
+
+  if (Array.isArray(dayValue.slots) && dayValue.slots.length > 0) {
+    const formattedSlots = dayValue.slots
+      .map((slot: any) => {
+        if (!slot?.openingTime || !slot?.closingTime) return '';
+        return `${formatTime12Hour(slot.openingTime)} - ${formatTime12Hour(slot.closingTime)}`;
+      })
+      .filter(Boolean);
+    return formattedSlots.length > 0 ? formattedSlots.join(' • ') : 'Closed';
+  }
+
+  if (dayValue.openingTime && dayValue.closingTime) {
+    return `${formatTime12Hour(dayValue.openingTime)} - ${formatTime12Hour(dayValue.closingTime)}`;
+  }
+
+  return 'Closed';
+}
+
+function buildWeeklyScheduleRows(scheduling: any): WeekdayScheduleRow[] {
+  if (!scheduling || typeof scheduling !== 'object') return [];
+  return WEEKDAYS_ORDER.map(({ key, shortLabel, label }) => {
+    const timing = formatDayScheduleEntry(scheduling[key]);
+    return {
+      key,
+      shortLabel,
+      label,
+      timing,
+      isClosed: timing === 'Closed',
+    };
+  });
+}
+
 // Format weekly scheduling into readable string (e.g., "Mon - Sun: 06:00 AM - 10:00 PM")
 function formatWeekdayScheduling(scheduling: any): string {
-  if (!scheduling || typeof scheduling !== 'object') return '';
+  const rows = buildWeeklyScheduleRows(scheduling);
+  if (rows.length === 0) return '';
 
-  const formatTime = (t?: string) => {
-    if (!t) return '';
-    const parts = t.split(':');
-    if (parts.length < 2) return t;
-    let h = parseInt(parts[0], 10);
-    const m = parts[1];
-    if (isNaN(h)) return t;
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    h = h % 12 || 12;
-    const hStr = h < 10 ? `0${h}` : `${h}`;
-    return `${hStr}:${m} ${ampm}`;
-  };
-
-  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  const dayLabels: Record<string, string> = {
-    monday: 'Mon',
-    tuesday: 'Tue',
-    wednesday: 'Wed',
-    thursday: 'Thu',
-    friday: 'Fri',
-    saturday: 'Sat',
-    sunday: 'Sun',
-  };
-
-  const daySchedules = days
-    .map((day) => {
-      const s = scheduling[day];
-      if (!s || (!s.openingTime && !s.closingTime)) return null;
-      return {
-        day,
-        label: dayLabels[day],
-        time: `${formatTime(s.openingTime)} - ${formatTime(s.closingTime)}`,
-      };
-    })
-    .filter(Boolean) as { day: string; label: string; time: string }[];
-
-  if (daySchedules.length === 0) return '';
+  const openRows = rows.filter((r) => !r.isClosed);
+  if (openRows.length === 0) return 'Closed';
 
   // Check if all 7 days have identical timing
-  const firstTime = daySchedules[0].time;
-  const allSame = daySchedules.length === 7 && daySchedules.every((d) => d.time === firstTime);
-  if (allSame) {
+  const firstTime = openRows[0].timing;
+  if (openRows.length === 7 && openRows.every((d) => d.timing === firstTime)) {
     return `Mon - Sun: ${firstTime}`;
   }
 
-  // Check if weekdays and weekends differ
-  const weekdays = daySchedules.filter((d) =>
-    ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].includes(d.day)
+  const weekdays = openRows.filter((d) =>
+    ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].includes(d.key)
   );
-  const weekends = daySchedules.filter((d) => ['saturday', 'sunday'].includes(d.day));
+  const weekends = openRows.filter((d) => ['saturday', 'sunday'].includes(d.key));
 
-  const weekdaysSame = weekdays.length > 0 && weekdays.every((d) => d.time === weekdays[0].time);
-  const weekendsSame = weekends.length > 0 && weekends.every((d) => d.time === weekends[0].time);
+  const weekdaysSame =
+    weekdays.length === 5 && weekdays.every((d) => d.timing === weekdays[0].timing);
+  const weekendsSame =
+    weekends.length === 2 && weekends.every((d) => d.timing === weekends[0].timing);
 
-  if (weekdaysSame && weekendsSame && weekdays[0].time !== weekends[0].time) {
-    return `Mon - Fri: ${weekdays[0].time} | Sat - Sun: ${weekends[0].time}`;
+  if (weekdaysSame && weekendsSame && weekdays[0].timing !== weekends[0].timing) {
+    return `Mon - Fri: ${weekdays[0].timing} | Sat - Sun: ${weekends[0].timing}`;
   }
 
-  return `${daySchedules[0].label} - ${daySchedules[daySchedules.length - 1].label}: ${daySchedules[0].time}`;
+  return rows.map((r) => `${r.shortLabel}: ${r.timing}`).join(' | ');
 }
 
 // ─── Skeleton for gym detail ─────────────────────────────────────────────────
@@ -633,6 +674,7 @@ export default function GymDetailScreen() {
           rating,
           totalReviews: 0,
           openHours: '',
+          weekdayScheduling: null,
           holidays: Array.isArray(sourceData.holidays) ? sourceData.holidays : [],
           description: params.initialDescription || sourceData.description || '',
           amenities: initialAmenitiesList,
@@ -960,6 +1002,10 @@ export default function GymDetailScreen() {
       rating: typeof ratingVal === 'string' && ratingVal.includes('/') ? ratingVal.split('/')[0] : String(ratingVal),
       totalReviews,
       openHours,
+      weekdayScheduling:
+        d.weekdayScheduling && typeof d.weekdayScheduling === 'object'
+          ? d.weekdayScheduling
+          : null,
       holidays,
       description: d.description || d.about || d.bio || '',
       amenities,
@@ -1992,41 +2038,117 @@ export default function GymDetailScreen() {
           />
 
           {/* 6. Open Hours (Only if timings provided, skeleton while loading) */}
-          {Boolean(gym.openHours) ? (
-            <View className="mt-6">
-              <Text className="font-bold text-base text-slate-900">Open Hours</Text>
+          {(() => {
+            const weeklyScheduleRows = buildWeeklyScheduleRows((gym as any).weekdayScheduling);
+            const hasWeeklySchedule = weeklyScheduleRows.length > 0;
+            if (hasWeeklySchedule || Boolean(gym.openHours)) {
+              const todayKey = [
+                'sunday',
+                'monday',
+                'tuesday',
+                'wednesday',
+                'thursday',
+                'friday',
+                'saturday',
+              ][new Date().getDay()];
 
-              <View className="mt-2.5 flex-row items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/90 px-4 py-3.5">
-                <Ionicons name="time-outline" size={19} color="#64748B" />
-                <Text className="font-semibold text-xs text-slate-700">{gym.openHours}</Text>
-              </View>
+              return (
+                <View className="mt-6">
+                  <Text className="font-bold text-base text-slate-900">Open Hours</Text>
 
-              {/* Holidays list if any */}
-              {gym.holidays.length > 0 && (
-                <View className="mt-2.5 space-y-2">
-                  {gym.holidays.map((h: any, i: number) => (
-                    <View
-                      key={i}
-                      className="flex-row items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-                      <Ionicons name="calendar-outline" size={14} color="#D97706" />
-                      <Text className="text-xs font-semibold text-amber-800">
-                        Holiday: {h.title} ({h.startDate}) -{' '}
-                        {h.closureType === 'full_day' ? 'Closed All Day' : 'Special Hours'}
+                  {hasWeeklySchedule ? (
+                    <View className="mt-2.5 rounded-2xl border border-slate-100 bg-slate-50/90 px-4 py-3">
+                      {weeklyScheduleRows.map((row, index) => {
+                        const isToday = row.key === todayKey;
+                        return (
+                          <View
+                            key={row.key}
+                            className={`flex-row items-start justify-between py-2 ${
+                              index < weeklyScheduleRows.length - 1
+                                ? 'border-b border-slate-200/70'
+                                : ''
+                            }`}>
+                            <View className="mr-3 flex-row items-center gap-1.5">
+                              <Text
+                                className={`text-xs ${
+                                  isToday
+                                    ? 'font-bold text-slate-900'
+                                    : 'font-semibold text-slate-600'
+                                }`}>
+                                {row.label}
+                              </Text>
+                              {isToday && (
+                                <View className="rounded-full bg-[#FFEAEF] px-1.5 py-0.5">
+                                  <Text className="font-bold text-[9px] text-[#E23744]">
+                                    Today
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+
+                            {row.isClosed ? (
+                              <View className="rounded-full bg-rose-50 px-2.5 py-0.5 border border-rose-100">
+                                <Text className="font-semibold text-[11px] text-[#E23744]">
+                                  Closed
+                                </Text>
+                              </View>
+                            ) : (
+                              <Text
+                                className={`flex-1 text-right text-xs leading-4 ${
+                                  isToday
+                                    ? 'font-bold text-slate-900'
+                                    : 'font-semibold text-slate-700'
+                                }`}>
+                                {row.timing}
+                              </Text>
+                            )}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <View className="mt-2.5 flex-row items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/90 px-4 py-3.5">
+                      <Ionicons name="time-outline" size={19} color="#64748B" />
+                      <Text className="flex-1 font-semibold text-xs text-slate-700">
+                        {gym.openHours}
                       </Text>
                     </View>
-                  ))}
+                  )}
+
+                  {/* Holidays list if any */}
+                  {gym.holidays.length > 0 && (
+                    <View className="mt-2.5 space-y-2">
+                      {gym.holidays.map((h: any, i: number) => (
+                        <View
+                          key={i}
+                          className="flex-row items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+                          <Ionicons name="calendar-outline" size={14} color="#D97706" />
+                          <Text className="text-xs font-semibold text-amber-800">
+                            Holiday: {h.title} ({h.startDate}) -{' '}
+                            {h.closureType === 'full_day' ? 'Closed All Day' : 'Special Hours'}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
-          ) : isDetailFetching ? (
-            <View className="mt-6">
-              <GymDetailSkeletonBox style={{ height: 18, width: 100, borderRadius: 4, marginBottom: 12 }} />
-              <View className="flex-row items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/90 px-4 py-3.5">
-                <GymDetailSkeletonBox style={{ height: 20, width: 20, borderRadius: 10 }} />
-                <GymDetailSkeletonBox style={{ height: 14, width: 140, borderRadius: 4 }} />
-              </View>
-            </View>
-          ) : null}
+              );
+            }
+
+            if (isDetailFetching) {
+              return (
+                <View className="mt-6">
+                  <GymDetailSkeletonBox style={{ height: 18, width: 100, borderRadius: 4, marginBottom: 12 }} />
+                  <View className="flex-row items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/90 px-4 py-3.5">
+                    <GymDetailSkeletonBox style={{ height: 20, width: 20, borderRadius: 10 }} />
+                    <GymDetailSkeletonBox style={{ height: 14, width: '65%', borderRadius: 4 }} />
+                  </View>
+                </View>
+              );
+            }
+
+            return null;
+          })()}
 
           {/* 6. Where you'll be (Location & Map) */}
           <GymWhereYouWillBeSection

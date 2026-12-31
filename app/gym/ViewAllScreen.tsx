@@ -22,9 +22,10 @@ import {
   applyGymFilters,
   DEFAULT_GYM_FILTERS,
   GymFilterState,
+  serializeTimeSlots,
 } from '@/utility/gymFilters';
 import GymQuickFilterBar from '@/components/modules/GymQuickFilterBar';
-import GymFiltersSheet from '@/components/modules/GymFiltersSheet';
+import GymFiltersSheet, { FilterTabId } from '@/components/modules/GymFiltersSheet';
 import GymCard, {
   GymCardSkeleton,
   GymItem,
@@ -59,6 +60,7 @@ export default function ViewAllScreen() {
   const { data: favoritesData } = useGetFavorites();
   const favoriteIds = useMemo(() => extractFavoriteIds(favoritesData), [favoritesData]);
   const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+  const [filterInitialTab, setFilterInitialTab] = useState<FilterTabId>('timing');
   const [filters, setFilters] = useState<GymFilterState>(DEFAULT_GYM_FILTERS);
 
   const {
@@ -111,6 +113,11 @@ export default function ViewAllScreen() {
     };
   }, [isLocationSet, setLocation]);
 
+  const activeTimeSlot = useMemo(
+    () => serializeTimeSlots(filters.timeSlots),
+    [filters.timeSlots]
+  );
+
   // Hook to fetch nearby gyms from backend endpoint: /api/club-owners/search
   const {
     data: nearbyData,
@@ -121,6 +128,7 @@ export default function ViewAllScreen() {
     latitude: coords.latitude,
     longitude: coords.longitude,
     radius: searchRadius,
+    timeSlot: activeTimeSlot,
   });
 
   const onRefresh = useCallback(async () => {
@@ -243,7 +251,10 @@ export default function ViewAllScreen() {
       <GymQuickFilterBar
         filters={filters}
         onChangeFilters={handleApplyFilters}
-        onOpenSheet={() => setIsFilterModalVisible(true)}
+        onOpenSheet={(tab) => {
+          setFilterInitialTab(tab || 'timing');
+          setIsFilterModalVisible(true);
+        }}
         containerStyle={{ marginBottom: 8 }}
       />
 
@@ -292,16 +303,24 @@ export default function ViewAllScreen() {
               resizeMode="contain"
             />
             <Text className="mt-3 text-center font-bold text-lg text-darkText">
-              No Gyms Found Nearby
+              {filters.timeSlots.length > 0
+                ? 'No gyms open in the selected timing slot'
+                : 'No Gyms Found Nearby'}
             </Text>
             <Text className="mt-1 px-4 text-center font-regular text-xs text-secondaryText leading-5">
-              No fitness clubs found matching your selected category or filters. Try resetting filters or choosing another city.
+              {filters.timeSlots.length > 0
+                ? 'Try picking another timing slot or clear the filter to load all nearby gyms.'
+                : 'No fitness clubs found matching your selected category or filters. Try resetting filters or choosing another city.'}
             </Text>
             <TouchableOpacity
               onPress={() => {
-                setSearchQuery('');
-                setSelectedCategory('All');
-                setFilters(DEFAULT_GYM_FILTERS);
+                if (filters.timeSlots.length > 0 && rawGyms.length === 0) {
+                  setFilters((prev) => ({ ...prev, timeSlots: [] }));
+                } else {
+                  setSearchQuery('');
+                  setSelectedCategory('All');
+                  setFilters(DEFAULT_GYM_FILTERS);
+                }
               }}
               activeOpacity={0.85}
               className="mt-5 rounded-full bg-[#E23744] px-6 py-2.5"
@@ -312,7 +331,9 @@ export default function ViewAllScreen() {
                 shadowRadius: 2,
                 elevation: 1,
               }}>
-              <Text className="font-semibold text-xs text-white">Reset Filters</Text>
+              <Text className="font-semibold text-xs text-white">
+                {filters.timeSlots.length > 0 ? 'Clear Filter' : 'Reset Filters'}
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -374,6 +395,7 @@ export default function ViewAllScreen() {
         searchRadius={searchRadius}
         selectedCategory={selectedCategory}
         searchQuery={searchQuery}
+        initialTab={filterInitialTab}
         onClose={() => setIsFilterModalVisible(false)}
         onApply={handleApplyFilters}
       />

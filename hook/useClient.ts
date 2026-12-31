@@ -283,13 +283,32 @@ export const useNearbyGyms = (params: {
   longitude?: number | string;
   query?: string;
   radius?: number | string;
+  timeSlot?: string | string[];
 }) => {
   const { user } = useAuthStore();
+  const normalizedTimeSlot = Array.isArray(params.timeSlot)
+    ? params.timeSlot.map((s) => String(s).trim()).filter(Boolean).join(',') || undefined
+    : typeof params.timeSlot === 'string'
+      ? params.timeSlot
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(',') || undefined
+      : undefined;
+
   return useQuery({
-    queryKey: ['nearby-gyms', params.city, params.latitude, params.longitude, params.query, params.radius],
-    queryFn: () => searchNearbyGyms(params),
+    queryKey: [
+      'nearby-gyms',
+      params.city,
+      params.latitude,
+      params.longitude,
+      params.query,
+      params.radius,
+      normalizedTimeSlot,
+    ],
+    queryFn: () => searchNearbyGyms({ ...params, timeSlot: normalizedTimeSlot }),
     staleTime: 1000 * 60 * 3, // 3 minutes
-    enabled: !!user?.token && user.verification_status === 'approved'
+    enabled: !!user?.token && user.verification_status === 'approved',
   });
 };
 
